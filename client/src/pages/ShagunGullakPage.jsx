@@ -3,10 +3,12 @@ import { useSearchParams, Link } from 'react-router-dom';
 import {
   ChevronDown,
   CheckCircle2,
+  XCircle,
   ShieldAlert,
   Sparkles,
   ArrowRight,
   Lock,
+  Award,
 } from 'lucide-react';
 import { gullakService } from '../services/api';
 import {
@@ -642,59 +644,202 @@ export const ShagunGullakPage = () => {
       </section>
 
       {/* 5. DISCOUNT TABLE & RESTRICTIONS */}
-      <section className="py-12 bg-[#FAF7F2] border-b border-stone-200">
-        <div className="container-bl max-w-5xl space-y-6">
-          <h2 className="font-display text-2xl font-bold text-center text-stone-900">
-            Discount Schedule &amp; Eligibility Rules
-          </h2>
-          <div className="bg-white rounded-2xl border border-stone-200 overflow-hidden">
-            <table className="w-full text-left text-xs">
-              <thead className="bg-[#930303] text-white uppercase text-[11px]">
-                <tr>
-                  <th className="py-3 px-4">You Pay For</th>
-                  <th className="py-3 px-4">Special Discount</th>
-                  <th className="py-3 px-4">Redemption Month</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-stone-100">
-                <tr>
-                  <td className="py-3 px-4 font-bold">10 months</td>
-                  <td className="py-3 px-4 text-emerald-700 font-semibold">100% of one installment + 1st installment discount</td>
-                  <td className="py-3 px-4">11th month</td>
-                </tr>
-                <tr>
-                  <td className="py-3 px-4 font-bold">7 months</td>
-                  <td className="py-3 px-4 text-emerald-700 font-semibold">50% of one installment + 1st installment discount</td>
-                  <td className="py-3 px-4">8th month</td>
-                </tr>
-                <tr>
-                  <td className="py-3 px-4 font-bold">5 months</td>
-                  <td className="py-3 px-4 text-emerald-700 font-semibold">25% of one installment + 1st installment discount</td>
-                  <td className="py-3 px-4">6th month</td>
-                </tr>
-              </tbody>
-            </table>
-            <div className="p-3.5 bg-amber-50/70 border-t border-amber-200 text-xs text-amber-950 font-medium">
-              <strong>Important Note:</strong> You are not eligible for any discount (including 1st installment discount) if you pay less than 5 installments or make more than 2 late payments.
+      <section className="py-14 sm:py-20 bg-[#FAF7F2] border-b border-[#E7DCCB]">
+        <div className="container-bl max-w-5xl space-y-8">
+          <div className="text-center max-w-xl mx-auto">
+            <div className="inline-flex items-center gap-2.5 text-[10px] font-bold uppercase tracking-[0.24em] text-[#9C7D46]">
+              <span className="w-6 h-px bg-[#C9A44A]/70" />
+              <span>Benefit Tiers &amp; Eligibility</span>
+              <span className="w-6 h-px bg-[#C9A44A]/70" />
+            </div>
+            <h2 className="font-display text-3xl sm:text-[36px] font-bold text-[#930303] mt-1.5 leading-tight">
+              Discount Schedule &amp; Eligibility Rules
+            </h2>
+            <p className="text-xs sm:text-sm text-stone-600 mt-1.5">
+              Earn guaranteed bonus value based on your completed on-time monthly installments
+            </p>
+          </div>
+
+          <div className="bg-[#FFFCF7] rounded-3xl border border-[#E5D7C3] overflow-hidden">
+            {/* Desktop / Tablet Table Header */}
+            <div className="hidden sm:grid sm:grid-cols-12 bg-[#930303] text-white text-[10.5px] font-bold uppercase tracking-[0.12em] px-6 py-3.5 items-center">
+              <div className="col-span-3">You Pay For</div>
+              <div className="col-span-6">Special Discount Benefit</div>
+              <div className="col-span-3 text-right">Redemption Month</div>
+            </div>
+
+            {/* Tier Rows */}
+            <div className="divide-y divide-[#EDE2D0]">
+              {[
+                {
+                  months: '10 Months',
+                  tag: 'Best Value',
+                  sub: 'Full 10+1 maturity',
+                  pct: '100%',
+                  barWidth: 'w-full',
+                  barColor: 'from-emerald-500 to-emerald-700',
+                  pillBg: 'bg-emerald-700 text-white',
+                  desc: 'of one installment + 1st installment discount',
+                  redeem: '11th Month',
+                  redeemClass: 'bg-[#930303] text-white border-[#930303]',
+                  featured: true,
+                },
+                {
+                  months: '7 Months',
+                  tag: null,
+                  sub: 'Mid-tenure option',
+                  pct: '50%',
+                  barWidth: 'w-1/2',
+                  barColor: 'from-amber-400 to-emerald-600',
+                  pillBg: 'bg-emerald-50 text-emerald-800 border border-emerald-200',
+                  desc: 'of one installment + 1st installment discount',
+                  redeem: '8th Month',
+                  redeemClass: 'bg-[#FAF7F2] text-stone-800 border-[#DFCEB5]',
+                  featured: false,
+                },
+                {
+                  months: '5 Months',
+                  tag: null,
+                  sub: 'Minimum milestone',
+                  pct: '25%',
+                  barWidth: 'w-1/4',
+                  barColor: 'from-amber-400 to-amber-600',
+                  pillBg: 'bg-amber-50 text-amber-900 border border-amber-200',
+                  desc: 'of one installment + 1st installment discount',
+                  redeem: '6th Month',
+                  redeemClass: 'bg-[#FAF7F2] text-stone-800 border-[#DFCEB5]',
+                  featured: false,
+                },
+              ].map((tier) => (
+                <div
+                  key={tier.months}
+                  className={`grid sm:grid-cols-12 gap-3 sm:gap-4 px-5 sm:px-6 py-4 sm:py-5 items-center transition-colors ${
+                    tier.featured
+                      ? 'bg-gradient-to-r from-[#FFF8EA] via-[#FFFCF7] to-[#ECFDF5]/65'
+                      : 'hover:bg-[#FAF7F2]/80'
+                  }`}
+                >
+                  {/* Column 1: Tenure */}
+                  <div className="sm:col-span-3 flex sm:flex-col items-center sm:items-start justify-between gap-1">
+                    <div className="flex items-center gap-2">
+                      <span className="font-display text-lg font-bold text-stone-900 leading-none">
+                        {tier.months}
+                      </span>
+                      {tier.tag && (
+                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[#C9A44A]/20 border border-[#C9A44A]/50 text-[#7A5612] text-[9.5px] font-bold uppercase tracking-wider">
+                          <Award size={10} /> {tier.tag}
+                        </span>
+                      )}
+                    </div>
+                    <span className="text-[11px] text-stone-500">{tier.sub}</span>
+                  </div>
+
+                  {/* Column 2: Discount Benefit + Proportion Bar */}
+                  <div className="sm:col-span-6 space-y-2">
+                    <div className="flex flex-wrap items-center gap-2 text-xs sm:text-[13px]">
+                      <span className={`px-2.5 py-0.5 rounded-full text-[11px] font-bold ${tier.pillBg}`}>
+                        {tier.pct}
+                      </span>
+                      <span className="font-semibold text-stone-800">{tier.desc}</span>
+                    </div>
+                    <div className="h-1.5 w-full max-w-xs rounded-full bg-[#EFE5D5] overflow-hidden">
+                      <div className={`h-full rounded-full bg-gradient-to-r ${tier.barColor} ${tier.barWidth}`} />
+                    </div>
+                  </div>
+
+                  {/* Column 3: Redemption Month */}
+                  <div className="sm:col-span-3 flex sm:justify-end">
+                    <span
+                      className={`inline-flex items-center px-3.5 py-1.5 rounded-xl border text-[11px] font-bold tracking-wide ${tier.redeemClass}`}
+                    >
+                      {tier.redeem}
+                    </span>
+                  </div>
+                </div>
+              ))}
+            </div>
+
+            {/* Important Note Strip */}
+            <div className="px-5 sm:px-6 py-4 bg-[#FAF3E3] border-t border-[#E5D7C3] flex items-start gap-2.5 text-xs text-amber-950">
+              <ShieldAlert size={16} className="text-amber-700 shrink-0 mt-0.5" />
+              <p className="leading-relaxed">
+                <strong className="font-bold">Important Note:</strong> You are not eligible for any discount (including 1st installment discount) if you pay less than 5 installments or make more than 2 late payments.
+              </p>
             </div>
           </div>
 
-          <div className="grid md:grid-cols-2 gap-4 text-xs">
-            <div className="p-4 bg-white rounded-2xl border border-emerald-200 space-y-1.5">
-              <p className="font-bold text-emerald-800 flex items-center gap-1.5">
-                <CheckCircle2 size={15} /> Eligible Jewellery Categories
-              </p>
-              <p className="text-stone-600">
-                Diamond studded jewellery, Gemstone studded jewellery, Plain Gold jewellery, and Preset Solitaire jewellery.
-              </p>
+          {/* Eligible vs Excluded Category Cards */}
+          <div className="grid md:grid-cols-2 gap-5">
+            <div className="bg-[#FFFCF7] rounded-2xl border border-[#DCE8DE] p-5 sm:p-6 space-y-4">
+              <div className="flex items-center justify-between gap-3">
+                <div className="flex items-center gap-3">
+                  <div className="w-10 h-10 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-700 flex items-center justify-center shrink-0">
+                    <CheckCircle2 size={20} />
+                  </div>
+                  <div>
+                    <h3 className="font-display text-lg font-bold text-stone-900 leading-tight">
+                      Eligible Jewellery Categories
+                    </h3>
+                    <p className="text-[11px] text-stone-500">Full bonus applicable on redemption</p>
+                  </div>
+                </div>
+                <span className="px-2.5 py-0.5 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-800 text-[10px] font-bold uppercase shrink-0">
+                  Allowed
+                </span>
+              </div>
+
+              <div className="grid sm:grid-cols-2 gap-2.5">
+                {[
+                  'Diamond Studded Jewellery',
+                  'Gemstone Studded Jewellery',
+                  'Plain Gold Jewellery',
+                  'Preset Solitaire Jewellery',
+                ].map((item) => (
+                  <div
+                    key={item}
+                    className="flex items-center gap-2 px-3 py-2.5 rounded-xl bg-emerald-50/55 border border-emerald-200/70 text-xs font-semibold text-emerald-950"
+                  >
+                    <CheckCircle2 size={13} className="text-emerald-600 shrink-0" />
+                    <span>{item}</span>
+                  </div>
+                ))}
+              </div>
             </div>
-            <div className="p-4 bg-white rounded-2xl border border-rose-200 space-y-1.5">
-              <p className="font-bold text-rose-800 flex items-center gap-1.5">
-                <ShieldAlert size={15} /> Excluded Items (Not Redeemable)
-              </p>
-              <p className="text-stone-600">
-                Silver Coins, Gold Coins, Silver Jewellery, and loose Solitaires cannot be purchased using Shagun Gullak vouchers.
-              </p>
+
+            <div className="bg-[#FFFCF7] rounded-2xl border border-[#EFE0E0] p-5 sm:p-6 space-y-4">
+              <div className="flex items-center justify-between gap-3">
+                <div className="flex items-center gap-3">
+                  <div className="w-10 h-10 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 flex items-center justify-center shrink-0">
+                    <ShieldAlert size={20} />
+                  </div>
+                  <div>
+                    <h3 className="font-display text-lg font-bold text-stone-900 leading-tight">
+                      Excluded Items
+                    </h3>
+                    <p className="text-[11px] text-stone-500">Not redeemable via Shagun Gullak vouchers</p>
+                  </div>
+                </div>
+                <span className="px-2.5 py-0.5 rounded-full bg-rose-50 border border-rose-200 text-rose-800 text-[10px] font-bold uppercase shrink-0">
+                  Excluded
+                </span>
+              </div>
+
+              <div className="grid sm:grid-cols-2 gap-2.5">
+                {[
+                  'Silver Coins',
+                  'Gold Coins',
+                  'Silver Jewellery',
+                  'Loose Solitaires',
+                ].map((item) => (
+                  <div
+                    key={item}
+                    className="flex items-center gap-2 px-3 py-2.5 rounded-xl bg-rose-50/55 border border-rose-200/70 text-xs font-semibold text-rose-950"
+                  >
+                    <XCircle size={13} className="text-rose-600 shrink-0" />
+                    <span>{item}</span>
+                  </div>
+                ))}
+              </div>
             </div>
           </div>
         </div>
