@@ -122,27 +122,33 @@ if (process.env.NODE_ENV !== 'production') {
   app.use(morgan('dev'));
 }
 
-// Root Route (Confirms server is active on Vercel)
+const getApiSummary = () => ({
+  success: true,
+  name: 'BL Jewels Luxury E-Commerce API',
+  tagline: 'Purity with Auspiciousness',
+  version: '1.0.0',
+  status: 'operational',
+  clientUrl: CLIENT_URL,
+  adminUrl: ADMIN_URL,
+  serverUrl: SERVER_URL,
+  endpoints: {
+    health: '/api/v1/health',
+    products: '/api/v1/products',
+    categories: '/api/v1/categories',
+    occasions: '/api/v1/occasions',
+    rates: '/api/v1/rates/live',
+    banners: '/api/v1/banners',
+  },
+  timestamp: new Date().toISOString(),
+});
+
+// Root & API v1 Index Routes
 app.get('/', (req, res) => {
-  res.json({
-    success: true,
-    name: 'BL Jewels Luxury E-Commerce API',
-    tagline: 'Purity with Auspiciousness',
-    version: '1.0.0',
-    status: 'operational',
-    clientUrl: CLIENT_URL,
-    adminUrl: ADMIN_URL,
-    serverUrl: SERVER_URL,
-    endpoints: {
-      health: '/api/v1/health',
-      products: '/api/v1/products',
-      categories: '/api/v1/categories',
-      occasions: '/api/v1/occasions',
-      rates: '/api/v1/rates/live',
-      banners: '/api/v1/banners',
-    },
-    timestamp: new Date().toISOString(),
-  });
+  res.json(getApiSummary());
+});
+
+app.get('/api/v1', (req, res) => {
+  res.json(getApiSummary());
 });
 
 // Health check
