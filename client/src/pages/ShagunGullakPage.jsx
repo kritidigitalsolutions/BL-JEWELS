@@ -88,10 +88,17 @@ export const ShagunGullakPage = () => {
   }, [calcAmount, calcTier, minAmt, firstInstBonusPct]);
 
   // SVG Donut / Pie chart math
-  const radius = 64;
+  const radius = 62;
   const circumference = 2 * Math.PI * radius;
-  const bonusFraction = calcStats.totalWorth > 0 ? calcStats.bonus / calcStats.totalWorth : 0.09;
-  const bonusDash = circumference * bonusFraction;
+  const bonusFraction = calcStats.totalWorth > 0 ? calcStats.bonus / calcStats.totalWorth : 0.091;
+  const paidFraction = Math.max(0, 1 - bonusFraction);
+  const sliceGap = 3.5;
+  const paidDash = Math.max(0, circumference * paidFraction - sliceGap);
+  const bonusDash = Math.max(0, circumference * bonusFraction - sliceGap);
+  const paidSharePct = (paidFraction * 100).toFixed(1);
+  const bonusSharePct = (bonusFraction * 100).toFixed(1);
+  const safeCalcAmt = Math.min(sliderMax, Math.max(minAmt, Number(calcAmount) || minAmt));
+  const sliderPct = sliderMax > minAmt ? ((safeCalcAmt - minAmt) / (sliderMax - minAmt)) * 100 : 0;
 
   const handleStartNow = (e) => {
     e.preventDefault();
@@ -372,17 +379,22 @@ export const ShagunGullakPage = () => {
             </p>
           </div>
 
-          <div className="bg-[#FAF7F2] rounded-3xl border border-[#E5D7C3] p-6 sm:p-9 grid md:grid-cols-2 gap-8 lg:gap-10 items-center">
-            {/* Left Controls & Donut Chart */}
-            <div className="space-y-6">
-              <div>
-                <label className="block text-[11px] font-bold uppercase tracking-wider text-stone-700 mb-2.5">
-                  Monthly Installment Amount
-                </label>
+          <div className="bg-[#FAF7F2] rounded-3xl border border-[#E5D7C3] p-5 sm:p-8 grid md:grid-cols-12 gap-6 lg:gap-8 items-stretch">
+            {/* Left Controls & Colorful Donut Chart */}
+            <div className="md:col-span-6 flex flex-col justify-between gap-5">
+              <div className="bg-white rounded-2xl border border-[#EADBC8] p-5 space-y-4">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <label className="text-[11px] font-bold uppercase tracking-wider text-stone-700">
+                    Monthly Installment Amount
+                  </label>
+                  <span className="text-[11px] font-semibold text-[#9C7D46]">
+                    Min {formatINR(minAmt)} &bull; Step ₹{stepAmt}
+                  </span>
+                </div>
 
-                {/* Compact Amount Box + Start Button */}
+                {/* Amount Input + Quick Presets */}
                 <div className="flex flex-wrap items-center gap-2.5">
-                  <div className="relative w-44 sm:w-48">
+                  <div className="relative flex-1 min-w-[165px]">
                     <span className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-sm font-bold text-[#930303]">
                       ₹
                     </span>
@@ -393,147 +405,236 @@ export const ShagunGullakPage = () => {
                       max={maxAmt}
                       value={calcAmount}
                       onChange={(e) => setCalcAmount(Number(e.target.value))}
-                      className="w-full pl-8 pr-3 py-2.5 bg-white border border-[#DECBB0] rounded-xl text-base font-bold text-[#930303] focus:outline-none focus:border-[#930303]"
+                      className="w-full pl-8 pr-3 py-2.5 bg-[#FAF7F2] border border-[#DECBB0] rounded-xl text-base font-bold text-[#930303] focus:outline-none focus:border-[#930303] focus:bg-white transition-colors"
                     />
                   </div>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      const safeAmt = Math.max(minAmt, Number(calcAmount) || minAmt);
-                      setQuickAmount(safeAmt);
-                      setEnrollOpen(true);
+                  <div className="flex flex-wrap gap-1.5">
+                    {(config?.quickAmountPresets || [2000, 5000, 10000, 25000]).map((amt) => (
+                      <button
+                        key={amt}
+                        type="button"
+                        onClick={() => setCalcAmount(amt)}
+                        className={`px-3 py-2 rounded-xl text-[11px] font-bold border transition-colors cursor-pointer ${
+                          Number(calcAmount) === amt
+                            ? 'bg-[#930303] text-white border-[#930303]'
+                            : 'bg-[#FAF7F2] text-stone-700 border-[#E2D4BF] hover:border-[#930303]'
+                        }`}
+                      >
+                        {formatINR(amt)}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <div>
+                  <input
+                    type="range"
+                    min={minAmt}
+                    max={sliderMax}
+                    step={stepAmt}
+                    value={safeCalcAmt}
+                    onChange={(e) => setCalcAmount(Number(e.target.value))}
+                    style={{
+                      background: `linear-gradient(to right, #930303 0%, #D97706 ${sliderPct}%, #E8DAC3 ${sliderPct}%, #E8DAC3 100%)`,
                     }}
-                    className="px-6 py-2.5 bg-[#930303] hover:bg-[#7A0303] text-white rounded-xl text-xs font-bold tracking-wider uppercase transition-colors cursor-pointer"
-                  >
-                    Start Now
-                  </button>
-                </div>
-
-                {/* Quick Amount Presets */}
-                <div className="flex flex-wrap gap-1.5 mt-3">
-                  {(config?.quickAmountPresets || [2000, 5000, 10000, 25000]).map((amt) => (
-                    <button
-                      key={amt}
-                      type="button"
-                      onClick={() => setCalcAmount(amt)}
-                      className={`px-3 py-1 rounded-full text-[11px] font-semibold border transition-colors cursor-pointer ${
-                        Number(calcAmount) === amt
-                          ? 'bg-[#930303] text-white border-[#930303]'
-                          : 'bg-[#FFFCF7] text-stone-700 border-[#E2D4BF] hover:border-[#930303]'
-                      }`}
-                    >
-                      {formatINR(amt)}
-                    </button>
-                  ))}
-                </div>
-
-                <input
-                  type="range"
-                  min={minAmt}
-                  max={sliderMax}
-                  step={stepAmt}
-                  value={Math.min(sliderMax, Math.max(minAmt, Number(calcAmount) || minAmt))}
-                  onChange={(e) => setCalcAmount(Number(e.target.value))}
-                  className="w-full mt-4 accent-[#930303] cursor-pointer"
-                />
-                <div className="flex justify-between text-[10px] font-medium text-[#9C7D46] mt-1">
-                  <span>{formatINR(minAmt)}</span>
-                  <span>{formatINR(sliderMax)}</span>
+                    className="w-full h-2 rounded-full appearance-none cursor-pointer accent-[#930303]"
+                  />
+                  <div className="flex justify-between text-[10px] font-semibold text-[#9C7D46] mt-1.5">
+                    <span>{formatINR(minAmt)}</span>
+                    <span>{formatINR(sliderMax)}</span>
+                  </div>
                 </div>
               </div>
 
-              {/* Pie / Donut Visual (Harmonized Gold + Royal Crimson Palette) */}
-              <div className="flex items-center justify-center sm:justify-start gap-6 pt-2">
-                <div className="relative w-36 h-36 sm:w-40 sm:h-40 shrink-0">
+              {/* Colorful Jewel-Toned Donut Chart Card */}
+              <div className="bg-white rounded-2xl border border-[#EADBC8] p-5 flex flex-col sm:flex-row items-center gap-5 flex-1">
+                <div className="relative w-40 h-40 shrink-0">
                   <svg viewBox="0 0 160 160" className="w-full h-full -rotate-90">
-                    <circle cx="80" cy="80" r={radius} fill="none" stroke="#E8DAC3" strokeWidth="20" />
+                    <defs>
+                      <linearGradient id="gullakGoldGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+                        <stop offset="0%" stopColor="#F59E0B" />
+                        <stop offset="55%" stopColor="#E09F1F" />
+                        <stop offset="100%" stopColor="#B45309" />
+                      </linearGradient>
+                      <linearGradient id="gullakBonusGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+                        <stop offset="0%" stopColor="#10B981" />
+                        <stop offset="100%" stopColor="#047857" />
+                      </linearGradient>
+                    </defs>
+                    {/* Subtle base track */}
+                    <circle cx="80" cy="80" r={radius} fill="none" stroke="#F5EFE6" strokeWidth="22" />
+                    {/* Principal Gold Segment */}
                     <circle
                       cx="80"
                       cy="80"
                       r={radius}
                       fill="none"
-                      stroke="#930303"
-                      strokeWidth="20"
-                      strokeLinecap="round"
+                      stroke="url(#gullakGoldGrad)"
+                      strokeWidth="22"
+                      strokeLinecap="butt"
+                      strokeDasharray={`${paidDash} ${circumference}`}
+                      strokeDashoffset="0"
+                      style={{ transition: 'stroke-dasharray 0.45s ease' }}
+                    />
+                    {/* Free Bonus Emerald Segment */}
+                    <circle
+                      cx="80"
+                      cy="80"
+                      r={radius}
+                      fill="none"
+                      stroke="url(#gullakBonusGrad)"
+                      strokeWidth="22"
+                      strokeLinecap="butt"
                       strokeDasharray={`${bonusDash} ${circumference}`}
+                      strokeDashoffset={-(circumference * paidFraction)}
+                      style={{ transition: 'stroke-dasharray 0.45s ease, stroke-dashoffset 0.45s ease' }}
+                    />
+                    {/* Decorative inner heritage ring */}
+                    <circle
+                      cx="80"
+                      cy="80"
+                      r="44"
+                      fill="none"
+                      stroke="#E5D3B3"
+                      strokeWidth="1.2"
+                      strokeDasharray="3 4"
                     />
                   </svg>
-                  <div className="absolute inset-0 flex flex-col items-center justify-center text-center">
+                  <div className="absolute inset-0 flex flex-col items-center justify-center text-center pointer-events-none px-2">
                     <span className="text-[9px] text-[#9C7D46] uppercase tracking-wider font-bold">Total Worth</span>
-                    <span className="font-display text-base font-bold text-[#930303] mt-0.5">
+                    <span className="font-display text-[17px] font-bold text-[#930303] leading-tight mt-0.5">
                       {formatINR(calcStats.totalWorth)}
+                    </span>
+                    <span className="mt-1 px-2 py-0.5 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-800 text-[9px] font-bold">
+                      +{calcStats.effectiveDiscountPct}% Free
                     </span>
                   </div>
                 </div>
-                <div className="space-y-2.5 text-xs">
-                  <div className="flex items-center gap-2.5">
-                    <span className="w-3 h-3 rounded-full bg-[#E8DAC3] border border-[#D4C0A1] shrink-0" />
-                    <span className="text-stone-700">
-                      You Pay ({calcStats.months} mo): <strong className="text-stone-900">{formatINR(calcStats.paid)}</strong>
+
+                <div className="flex-1 w-full space-y-2.5 text-xs">
+                  <div className="p-3 rounded-xl bg-amber-50/70 border border-amber-200/80 flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-2.5">
+                      <span className="w-3.5 h-3.5 rounded-full bg-gradient-to-br from-amber-400 to-amber-700 shrink-0" />
+                      <div>
+                        <p className="text-[10px] font-bold uppercase tracking-wider text-amber-900/75">
+                          You Pay ({calcStats.months} mo)
+                        </p>
+                        <p className="font-bold text-stone-900 text-sm">{formatINR(calcStats.paid)}</p>
+                      </div>
+                    </div>
+                    <span className="px-2 py-0.5 rounded-full bg-white border border-amber-200 text-amber-900 text-[10px] font-bold">
+                      {paidSharePct}%
                     </span>
                   </div>
-                  <div className="flex items-center gap-2.5">
-                    <span className="w-3 h-3 rounded-full bg-[#930303] shrink-0" />
-                    <span className="text-stone-700">
-                      Special Bonus ({calcStats.bonusPct}%): <strong className="text-[#930303]">{formatINR(calcStats.bonus)}</strong>
+
+                  <div className="p-3 rounded-xl bg-emerald-50/75 border border-emerald-200/90 flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-2.5">
+                      <span className="w-3.5 h-3.5 rounded-full bg-gradient-to-br from-emerald-400 to-emerald-700 shrink-0" />
+                      <div>
+                        <p className="text-[10px] font-bold uppercase tracking-wider text-emerald-900/80">
+                          BL Jewels Gift ({calcStats.bonusPct}%)
+                        </p>
+                        <p className="font-bold text-emerald-800 text-sm">+{formatINR(calcStats.bonus)}</p>
+                      </div>
+                    </div>
+                    <span className="px-2 py-0.5 rounded-full bg-white border border-emerald-200 text-emerald-800 text-[10px] font-bold">
+                      {bonusSharePct}%
                     </span>
                   </div>
                 </div>
               </div>
             </div>
 
-            {/* Right Summary & Early Redemption Switch */}
-            <div className="bg-[#FFFCF7] rounded-2xl border border-[#E5D7C3] p-5 sm:p-6 space-y-5">
-              <div className="space-y-2.5 text-xs">
-                <div className="flex justify-between py-2 border-b border-[#EFE5D5]">
-                  <span className="text-stone-600">Your Total Payment ({calcStats.months} months)</span>
-                  <strong className="text-stone-900">{formatINR(calcStats.paid)}</strong>
-                </div>
-                <div className="flex justify-between py-2 border-b border-[#EFE5D5]">
-                  <span className="text-[#930303] font-medium">
-                    {calcStats.bonusPct}% Bonus in {calcStats.redemptionMonthLabel}
-                  </span>
-                  <strong className="text-[#930303]">+{formatINR(calcStats.bonus)}</strong>
-                </div>
-                <div className="flex justify-between py-2.5 items-center">
-                  <span className="font-bold text-stone-900">Buy Jewellery Worth</span>
-                  <span className="font-display text-2xl font-bold text-[#930303]">
-                    {formatINR(calcStats.totalWorth)}
+            {/* Right Summary & Milestone Switch */}
+            <div className="md:col-span-6 bg-white rounded-2xl border border-[#EADBC8] p-5 sm:p-6 flex flex-col justify-between gap-5">
+              <div className="space-y-4">
+                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#EFE5D5] pb-3.5">
+                  <div>
+                    <p className="text-[10px] font-bold uppercase tracking-wider text-[#9C7D46]">Maturity Breakdown</p>
+                    <h3 className="font-display text-lg font-bold text-stone-900">
+                      {calcStats.redemptionMonthLabel} Jewellery Value
+                    </h3>
+                  </div>
+                  <span className="px-3 py-1 rounded-full bg-[#FAF0ED] border border-[#930303]/20 text-[#930303] text-[10px] font-bold uppercase">
+                    {calcStats.months} Paid + {calcStats.bonusPct}% Bonus
                   </span>
                 </div>
-                <div className="flex justify-between items-center text-[11px] bg-[#FAF7F2] border border-[#DECBB0] px-3.5 py-2.5 rounded-xl">
-                  <span className="text-stone-700 font-medium">Effective Discount Advantage</span>
-                  <strong className="text-[#930303]">{calcStats.effectiveDiscountPct}% Extra Benefit</strong>
+
+                <div className="space-y-2.5 text-xs">
+                  <div className="flex items-center justify-between py-2 border-b border-[#F5EFE6]">
+                    <span className="text-stone-600 flex items-center gap-2">
+                      <span className="w-2 h-2 rounded-full bg-amber-500" />
+                      Your Total Payment ({calcStats.months} &times; {formatINR(calcStats.amt)})
+                    </span>
+                    <strong className="text-stone-900 text-sm">{formatINR(calcStats.paid)}</strong>
+                  </div>
+                  <div className="flex items-center justify-between py-2 border-b border-[#F5EFE6]">
+                    <span className="text-emerald-800 font-medium flex items-center gap-2">
+                      <span className="w-2 h-2 rounded-full bg-emerald-600" />
+                      {calcStats.bonusPct}% Gift Bonus ({calcStats.redemptionMonthLabel})
+                    </span>
+                    <strong className="text-emerald-700 text-sm">+{formatINR(calcStats.bonus)}</strong>
+                  </div>
+                </div>
+
+                <div className="p-4 rounded-2xl bg-gradient-to-r from-[#FFF9ED] via-[#FFFCF7] to-[#ECFDF5] border border-[#E6D4B5] flex flex-wrap items-center justify-between gap-3">
+                  <div>
+                    <p className="text-[10px] font-bold uppercase tracking-wider text-stone-500">Buy Jewellery Worth</p>
+                    <p className="font-display text-3xl font-bold text-[#930303] leading-tight mt-0.5">
+                      {formatINR(calcStats.totalWorth)}
+                    </p>
+                  </div>
+                  <div className="text-right">
+                    <span className="inline-block px-3 py-1 rounded-full bg-emerald-700 text-white text-[11px] font-bold">
+                      {calcStats.effectiveDiscountPct}% Extra Benefit
+                    </span>
+                    <p className="text-[10px] text-stone-500 mt-1">100% Redeemable on Gold &amp; Diamond</p>
+                  </div>
                 </div>
               </div>
 
-              <div>
-                <p className="text-[10px] font-bold uppercase tracking-wider text-[#9C7D46] mb-2.5">
-                  Preview Redemption Milestones
-                </p>
-                <div className="grid grid-cols-3 gap-2">
-                  {[
-                    { id: '10', title: '11th Month', sub: '10 paid • 100%' },
-                    { id: '7', title: '8th Month', sub: '7 paid • 50%' },
-                    { id: '5', title: '6th Month', sub: '5 paid • 25%' },
-                  ].map((opt) => (
-                    <button
-                      key={opt.id}
-                      type="button"
-                      onClick={() => setCalcTier(opt.id)}
-                      className={`p-2.5 rounded-xl border text-left transition-colors cursor-pointer ${
-                        calcTier === opt.id
-                          ? 'bg-[#930303] text-white border-[#930303]'
-                          : 'bg-[#FAF7F2] text-stone-800 border-[#E5D7C3] hover:border-[#C9A44A]'
-                      }`}
-                    >
-                      <div className="text-[11px] font-bold">{opt.title}</div>
-                      <div className={`text-[10px] ${calcTier === opt.id ? 'text-white/85' : 'text-stone-500'}`}>
-                        {opt.sub}
-                      </div>
-                    </button>
-                  ))}
+              <div className="space-y-4">
+                <div>
+                  <p className="text-[10px] font-bold uppercase tracking-wider text-[#9C7D46] mb-2">
+                    Preview Redemption Milestones
+                  </p>
+                  <div className="grid grid-cols-3 gap-2">
+                    {[
+                      { id: '10', title: '11th Month', sub: '10 paid • 100% Off' },
+                      { id: '7', title: '8th Month', sub: '7 paid • 50% Off' },
+                      { id: '5', title: '6th Month', sub: '5 paid • 25% Off' },
+                    ].map((opt) => (
+                      <button
+                        key={opt.id}
+                        type="button"
+                        onClick={() => setCalcTier(opt.id)}
+                        className={`p-2.5 rounded-xl border text-left transition-colors cursor-pointer ${
+                          calcTier === opt.id
+                            ? 'bg-[#930303] text-white border-[#930303]'
+                            : 'bg-[#FAF7F2] text-stone-800 border-[#E5D7C3] hover:border-[#C9A44A]'
+                        }`}
+                      >
+                        <div className="text-[11px] font-bold">{opt.title}</div>
+                        <div className={`text-[10px] ${calcTier === opt.id ? 'text-white/85' : 'text-stone-500'}`}>
+                          {opt.sub}
+                        </div>
+                      </button>
+                    ))}
+                  </div>
                 </div>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    const safeAmt = Math.max(minAmt, Number(calcAmount) || minAmt);
+                    setQuickAmount(safeAmt);
+                    setEnrollOpen(true);
+                  }}
+                  className="w-full py-3.5 px-6 bg-[#930303] hover:bg-[#7A0303] text-white rounded-xl text-xs font-bold tracking-wider uppercase flex items-center justify-center gap-2 transition-colors cursor-pointer"
+                >
+                  <span>Start {formatINR(calcStats.amt)}/mo Shagun Gullak</span>
+                  <ArrowRight size={15} />
+                </button>
               </div>
             </div>
           </div>
