@@ -32,3 +32,6 @@ Thumbs.db
 .gemini/
 .agent/scratch/
 
+# Internal PRD / TRD documentation (keep local only)
+BL_Jewels_PRD_TRD_Design.md
+
