@@ -1,11 +1,14 @@
 import React, { useEffect, useState } from 'react';
-import { Coins, Clock3, KeyRound, ShieldCheck, Save, RefreshCw, Zap, CheckCircle2, AlertTriangle, ExternalLink } from 'lucide-react';
+import { Coins, Clock3, KeyRound, ShieldCheck, Save, RefreshCw, Zap, CheckCircle2, AlertTriangle, ExternalLink, Eye, EyeOff } from 'lucide-react';
 import { api } from '../services/api';
 
 export const AdminGoldRates = () => {
   const [settings, setSettings] = useState(null);
   const [cache, setCache] = useState({});
   const [enabled, setEnabled] = useState(true);
+  const [showMarquee, setShowMarquee] = useState(true);
+  const [showTodayRate, setShowTodayRate] = useState(true);
+  const [displayBusy, setDisplayBusy] = useState(false);
   const [apiKey, setApiKey] = useState('');
   const [useEnvironmentKey, setUseEnvironmentKey] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -17,6 +20,8 @@ export const AdminGoldRates = () => {
   const apply = (data) => {
     setSettings(data.settings);
     setEnabled(data.settings.enabled);
+    setShowMarquee(data.settings.showMarquee !== false);
+    setShowTodayRate(data.settings.showTodayRate !== false);
     setCache(data.cache);
   };
 
@@ -48,6 +53,8 @@ export const AdminGoldRates = () => {
     try {
       const { data } = await api.put('/gold-rates/settings', {
         enabled,
+        showMarquee,
+        showTodayRate,
         apiKey: cleanKey || undefined,
         useEnvironmentKey,
       });
@@ -100,6 +107,21 @@ export const AdminGoldRates = () => {
       setError(failMsg);
     } finally {
       setTesting(false);
+    }
+  };
+
+  const handleInstantDisplayToggle = async (patch, successLabel) => {
+    setDisplayBusy(true);
+    setError('');
+    setMessage('');
+    try {
+      const { data } = await api.patch('/gold-rates/display', patch);
+      apply(data);
+      setMessage(successLabel);
+    } catch (err) {
+      setError(err.response?.data?.message || 'Unable to update storefront display visibility.');
+    } finally {
+      setDisplayBusy(false);
     }
   };
 
@@ -179,6 +201,135 @@ export const AdminGoldRates = () => {
                     : 'Active (.env Key)'
                   : 'Not Configured'}
               </p>
+            </div>
+          </div>
+
+          {/* Storefront Display Visibility Controls (Temporary Hide ON/OFF) */}
+          <div className="bg-white border border-stone-200 rounded-2xl p-5 sm:p-6 space-y-4 shadow-xs">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-stone-100 pb-4">
+              <div>
+                <h2 className="font-bold text-lg text-stone-900 flex items-center gap-2">
+                  {showMarquee || showTodayRate ? (
+                    <Eye size={18} className="text-emerald-700" />
+                  ) : (
+                    <EyeOff size={18} className="text-amber-700" />
+                  )}
+                  <span>Storefront Display Controls (Temporary Hide ON / OFF)</span>
+                </h2>
+                <p className="text-xs text-stone-500 mt-1">
+                  If GoldAPI limit is expired or rates show &quot;Not Available&quot;, switch OFF the Homepage Marquee and/or Header &quot;Today&apos;s Gold Rate&quot; below to hide them cleanly from customers.
+                </p>
+              </div>
+              <button
+                type="button"
+                disabled={displayBusy || busy}
+                onClick={() => {
+                  const turnAllOn = !(showMarquee || showTodayRate);
+                  handleInstantDisplayToggle(
+                    { showMarquee: turnAllOn, showTodayRate: turnAllOn },
+                    turnAllOn
+                      ? 'Marquee & Today\'s Gold Rate are now VISIBLE (ON) on the storefront.'
+                      : 'Marquee & Today\'s Gold Rate are now HIDDEN (OFF) on the storefront.'
+                  );
+                }}
+                className={`px-4 py-2 rounded-xl text-xs font-bold shrink-0 cursor-pointer transition-colors disabled:opacity-50 ${
+                  showMarquee || showTodayRate
+                    ? 'bg-rose-50 hover:bg-rose-100 text-rose-800 border border-rose-200'
+                    : 'bg-emerald-600 hover:bg-emerald-700 text-white'
+                }`}
+              >
+                {showMarquee || showTodayRate ? 'Hide Both on Website' : 'Show Both on Website'}
+              </button>
+            </div>
+
+            <div className="grid sm:grid-cols-2 gap-4">
+              <div className="p-4 rounded-xl bg-[#FAF7F2] border border-stone-200 flex items-center justify-between gap-4">
+                <div>
+                  <div className="flex items-center gap-2">
+                    <span className="font-bold text-sm text-stone-900">Homepage Bullion Marquee</span>
+                    <span
+                      className={`px-2 py-0.5 rounded-full text-[10px] font-bold uppercase ${
+                        showMarquee
+                          ? 'bg-emerald-100 text-emerald-800'
+                          : 'bg-stone-200 text-stone-700'
+                      }`}
+                    >
+                      {showMarquee ? 'ON (Visible)' : 'OFF (Hidden)'}
+                    </span>
+                  </div>
+                  <p className="text-[11px] text-stone-500 mt-1">
+                    Controls the dual scrolling Gold &amp; Silver rates marquee strip below the hero banner.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  role="switch"
+                  aria-label="Show Homepage Marquee"
+                  aria-checked={showMarquee}
+                  disabled={displayBusy || busy}
+                  onClick={() =>
+                    handleInstantDisplayToggle(
+                      { showMarquee: !showMarquee },
+                      !showMarquee
+                        ? 'Homepage Gold & Silver Marquee turned ON.'
+                        : 'Homepage Gold & Silver Marquee temporarily HIDDEN (OFF).'
+                    )
+                  }
+                  className={`relative w-14 h-8 rounded-full shrink-0 transition-colors cursor-pointer disabled:opacity-50 ${
+                    showMarquee ? 'bg-emerald-600' : 'bg-stone-300'
+                  }`}
+                >
+                  <span
+                    className={`absolute top-1 w-6 h-6 bg-white rounded-full shadow transition-transform ${
+                      showMarquee ? 'left-1 translate-x-6' : 'left-1'
+                    }`}
+                  />
+                </button>
+              </div>
+
+              <div className="p-4 rounded-xl bg-[#FAF7F2] border border-stone-200 flex items-center justify-between gap-4">
+                <div>
+                  <div className="flex items-center gap-2">
+                    <span className="font-bold text-sm text-stone-900">Today&apos;s Gold Rate (Header Chip)</span>
+                    <span
+                      className={`px-2 py-0.5 rounded-full text-[10px] font-bold uppercase ${
+                        showTodayRate
+                          ? 'bg-emerald-100 text-emerald-800'
+                          : 'bg-stone-200 text-stone-700'
+                      }`}
+                    >
+                      {showTodayRate ? 'ON (Visible)' : 'OFF (Hidden)'}
+                    </span>
+                  </div>
+                  <p className="text-[11px] text-stone-500 mt-1">
+                    Controls the &quot;Today&apos;s Gold Rate&quot; chip displayed in the website top navigation bar.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  role="switch"
+                  aria-label="Show Today Gold Rate in Header"
+                  aria-checked={showTodayRate}
+                  disabled={displayBusy || busy}
+                  onClick={() =>
+                    handleInstantDisplayToggle(
+                      { showTodayRate: !showTodayRate },
+                      !showTodayRate
+                        ? 'Header "Today\'s Gold Rate" chip turned ON.'
+                        : 'Header "Today\'s Gold Rate" chip temporarily HIDDEN (OFF).'
+                    )
+                  }
+                  className={`relative w-14 h-8 rounded-full shrink-0 transition-colors cursor-pointer disabled:opacity-50 ${
+                    showTodayRate ? 'bg-emerald-600' : 'bg-stone-300'
+                  }`}
+                >
+                  <span
+                    className={`absolute top-1 w-6 h-6 bg-white rounded-full shadow transition-transform ${
+                      showTodayRate ? 'left-1 translate-x-6' : 'left-1'
+                    }`}
+                  />
+                </button>
+              </div>
             </div>
           </div>
 
@@ -342,7 +493,7 @@ export const AdminGoldRates = () => {
                 GoldAPI Free Tier provides <strong>200–500 requests/month</strong>. BL Jewels refreshes gold, silver, and USD/INR every 4 hours (about 540 requests in 30 days).
               </p>
               <p className="leading-relaxed font-medium text-amber-900">
-                💡 <strong>Zero Downtime Feature:</strong> Even if your free quota runs out on GoldAPI, BL Jewels keeps the storefront live rates board ticking seamlessly with Indian market benchmark rates!
+                💡 <strong>Temporary Hide Control:</strong> If your monthly GoldAPI quota expires, use the <strong>Storefront Display Controls</strong> above to toggle OFF the Marquee and &quot;Today&apos;s Gold Rate&quot; badge so &quot;Not Available&quot; is hidden until your quota renews.
               </p>
             </div>
           </div>

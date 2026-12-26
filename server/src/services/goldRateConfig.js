@@ -25,6 +25,8 @@ const decrypt = (value) => {
 };
 const decode = (record) => ({
   enabled: record?.enabled !== false,
+  showMarquee: record?.showMarquee !== false,
+  showTodayRate: record?.showTodayRate !== false,
   apiKey: record?.encryptedApiKey ? decrypt(record.encryptedApiKey) : environmentKey(),
   keySource: record?.encryptedApiKey ? 'admin' : 'environment',
 });
@@ -48,11 +50,15 @@ export const getProviderConfig = async () => {
   return pending;
 };
 
-export const saveProviderConfig = async ({ enabled, apiKey, useEnvironmentKey }) => {
+export const saveProviderConfig = async ({ enabled, showMarquee, showTodayRate, apiKey, useEnvironmentKey }) => {
   if (!getDbStatus()) throw new Error('Database unavailable. Settings have not been saved.');
   // Finish any earlier read before publishing the new settings into this process.
   if (pending) await pending;
-  const update = { $set: { enabled } };
+  const setFields = {};
+  if (typeof enabled === 'boolean') setFields.enabled = enabled;
+  if (typeof showMarquee === 'boolean') setFields.showMarquee = showMarquee;
+  if (typeof showTodayRate === 'boolean') setFields.showTodayRate = showTodayRate;
+  const update = { $set: setFields };
   if (useEnvironmentKey) update.$unset = { encryptedApiKey: 1 };
   else if (apiKey) update.$set.encryptedApiKey = encrypt(apiKey);
   const record = await GoldRateConfig.findOneAndUpdate({ key: 'goldapi' }, update,
@@ -64,6 +70,8 @@ export const saveProviderConfig = async ({ enabled, apiKey, useEnvironmentKey })
 
 export const publicProviderConfig = (config) => ({
   enabled: config.enabled,
+  showMarquee: config.showMarquee !== false,
+  showTodayRate: config.showTodayRate !== false,
   keyConfigured: Boolean(config.apiKey),
   keySource: config.keySource,
   keyMasked: config.apiKey ? `${config.apiKey.slice(0, 10)}••••••••••••${config.apiKey.slice(-5)}` : null,

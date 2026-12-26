@@ -31,7 +31,8 @@ export const Navbar = () => {
   const [isScrolled, setIsScrolled] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [accountDropdownOpen, setAccountDropdownOpen] = useState(false);
-  const [liveGoldPrice, setLiveGoldPrice] = useState('Unavailable');
+  const [liveGoldPrice, setLiveGoldPrice] = useState('Not Available');
+  const [showTodayGoldRate, setShowTodayGoldRate] = useState(false);
   const [dbCategories, setDbCategories] = useState([]);
   const [dbProducts, setDbProducts] = useState([]);
   const [settings, setSettings] = useState(null);
@@ -57,8 +58,14 @@ export const Navbar = () => {
 
     if (isXl) {
       rateService.getLiveRates().then((data) => {
+        if (!active) return;
+        if (data?.display?.showTodayRate === false) {
+          setShowTodayGoldRate(false);
+          return;
+        }
+        setShowTodayGoldRate(true);
         const rate = data?.goldRates?.find((item) => item.label?.includes('22KT'));
-        if (active && rate?.rate) {
+        if (rate?.rate) {
           if (rate.rate === 'Not Available' || data?.ratesAvailable === false) {
             setLiveGoldPrice('Not Available');
           } else {
@@ -628,15 +635,23 @@ export const Navbar = () => {
             </button>
 
             {/* Live Gold Rate Chip */}
-            <button
-              onClick={openLiveRate}
-              className="hidden xl:inline-flex items-center gap-2 px-3 py-1.5 bg-[#FAF7F2] hover:bg-[#F3EDE2] border border-[#E9DED2] rounded-full text-xs font-body transition-colors cursor-pointer"
-              title="Click to view live gold & silver spot rates"
-            >
-              <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
-              <span className="text-[11px] text-stone-600 font-medium">Today's Gold Rate:</span>
-              <span className="text-xs font-bold text-[#930303] font-body">{liveGoldPrice}</span>
-            </button>
+            {showTodayGoldRate && (
+              <button
+                onClick={openLiveRate}
+                className="hidden xl:inline-flex items-center gap-2 px-3 py-1.5 bg-[#FAF7F2] hover:bg-[#F3EDE2] border border-[#E9DED2] rounded-full text-xs font-body transition-colors cursor-pointer"
+                title="Click to view live gold & silver spot rates"
+              >
+                <span
+                  className={`w-2 h-2 rounded-full ${
+                    liveGoldPrice === 'Not Available'
+                      ? 'bg-amber-500'
+                      : 'bg-emerald-500 animate-pulse'
+                  }`}
+                />
+                <span className="text-[11px] text-stone-600 font-medium">Today's Gold Rate:</span>
+                <span className="text-xs font-bold text-[#930303] font-body">{liveGoldPrice}</span>
+              </button>
+            )}
 
             {/* Shagun Gullak Notification Bell */}
             {isAuthenticated && (

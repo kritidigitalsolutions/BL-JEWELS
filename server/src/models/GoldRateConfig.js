@@ -3,6 +3,8 @@ import mongoose from 'mongoose';
 const schema = new mongoose.Schema({
   key: { type: String, default: 'goldapi', unique: true },
   enabled: { type: Boolean, default: true },
+  showMarquee: { type: Boolean, default: true },
+  showTodayRate: { type: Boolean, default: true },
   encryptedApiKey: { type: String, select: false },
 }, { timestamps: true });
 

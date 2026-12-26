@@ -6,6 +6,9 @@ import { rateService } from '../../services/api';
 export const LiveRatesMarquee = ({ initialRates = null }) => {
   const [goldRates, setGoldRates] = useState(initialRates?.goldRates ?? []);
   const [silverRates, setSilverRates] = useState(initialRates?.silverRates ?? []);
+  const [showMarquee, setShowMarquee] = useState(
+    initialRates?.display ? initialRates.display.showMarquee !== false : true
+  );
   const [flashes, setFlashes] = useState({});
   const prevRatesRef = useRef({});
   const navigate = useNavigate();
@@ -14,6 +17,9 @@ export const LiveRatesMarquee = ({ initialRates = null }) => {
     if (initialRates) {
       setGoldRates(initialRates.goldRates ?? []);
       setSilverRates(initialRates.silverRates ?? []);
+      if (initialRates.display) {
+        setShowMarquee(initialRates.display.showMarquee !== false);
+      }
     }
   }, [initialRates]);
 
@@ -46,6 +52,9 @@ export const LiveRatesMarquee = ({ initialRates = null }) => {
           setFlashes(newFlashes);
           setGoldRates(res.goldRates ?? []);
           setSilverRates(res.silverRates ?? []);
+          if (res.display) {
+            setShowMarquee(res.display.showMarquee !== false);
+          }
 
           timeoutId = setTimeout(() => {
             if (isMounted) setFlashes({});
@@ -68,7 +77,7 @@ export const LiveRatesMarquee = ({ initialRates = null }) => {
     };
   }, []);
 
-  if (!goldRates.length && !silverRates.length) return null;
+  if (!showMarquee || (!goldRates.length && !silverRates.length)) return null;
 
   // Duplicate items sufficiently so that one block alone spans >3500px on any display
   const goldBlockItems = [...goldRates, ...goldRates, ...goldRates];

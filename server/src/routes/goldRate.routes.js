@@ -28,6 +28,7 @@ const adminAuth = (req, res, next) => {
 };
 
 router.use('/settings', adminAuth, requireAuth, requireAdmin);
+router.use('/display', adminAuth, requireAuth, requireAdmin);
 router.use('/sync', adminAuth, requireAuth, requireAdmin);
 
 router.get('/settings', async (req, res) => {
@@ -44,16 +45,18 @@ router.get('/settings', async (req, res) => {
 });
 
 router.put('/settings', async (req, res) => {
-  const { enabled, apiKey, useEnvironmentKey = false } = req.body;
+  const { enabled, showMarquee, showTodayRate, apiKey, useEnvironmentKey = false } = req.body;
   if (typeof enabled !== 'boolean' || typeof useEnvironmentKey !== 'boolean' ||
+      (showMarquee !== undefined && typeof showMarquee !== 'boolean') ||
+      (showTodayRate !== undefined && typeof showTodayRate !== 'boolean') ||
       (apiKey !== undefined && (typeof apiKey !== 'string' || apiKey.length > 512 || /[\r\n]/.test(apiKey)))) {
-    return res.status(400).json({ success: false, message: 'Provide a valid enabled flag and API key.' });
+    return res.status(400).json({ success: false, message: 'Provide a valid enabled flag, visibility flags, and API key.' });
   }
 
   const cleanKey = apiKey ? apiKey.trim().replace(/^["']|["']$/g, '') : undefined;
 
   try {
-    const config = await saveProviderConfig({ enabled, apiKey: cleanKey, useEnvironmentKey });
+    const config = await saveProviderConfig({ enabled, showMarquee, showTodayRate, apiKey: cleanKey, useEnvironmentKey });
     // Immediately clear cooldown so new key is not blocked by old 4-hour timeout
     goldRateService.resetCooldown();
 
@@ -94,6 +97,34 @@ router.put('/settings', async (req, res) => {
     res.status(503).json({
       success: false,
       message: error?.message || 'Settings could not be saved. Check the database connection and server encryption secret.',
+    });
+  }
+});
+
+// Quick ON/OFF visibility toggle for Storefront Marquee & Header "Today's Gold Rate"
+router.patch('/display', async (req, res) => {
+  const { enabled, showMarquee, showTodayRate } = req.body || {};
+  if (
+    (enabled !== undefined && typeof enabled !== 'boolean') ||
+    (showMarquee !== undefined && typeof showMarquee !== 'boolean') ||
+    (showTodayRate !== undefined && typeof showTodayRate !== 'boolean')
+  ) {
+    return res.status(400).json({ success: false, message: 'Provide valid boolean visibility flags.' });
+  }
+  if (enabled === undefined && showMarquee === undefined && showTodayRate === undefined) {
+    return res.status(400).json({ success: false, message: 'Nothing to update.' });
+  }
+  try {
+    const config = await saveProviderConfig({ enabled, showMarquee, showTodayRate });
+    return res.json({
+      success: true,
+      settings: publicProviderConfig(config),
+      cache: goldRateService.getStatus(),
+    });
+  } catch (error) {
+    return res.status(503).json({
+      success: false,
+      message: error?.message || 'Visibility settings could not be saved.',
     });
   }
 });

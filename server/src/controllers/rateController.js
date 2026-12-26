@@ -1,4 +1,5 @@
 import { goldRateService } from '../services/goldRateService.js';
+import { getProviderConfig } from '../services/goldRateConfig.js';
 import Setting from '../models/Setting.js';
 
 // Realistic benchmark parser from setting or default Indian bullion spot market
@@ -31,6 +32,12 @@ export const getLiveRates = async (req, res) => {
 
   const money = value => new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 0 }).format(value);
   const { goldDelta, silverDelta, goldTrend, silverTrend } = getMarketFluctuation();
+
+  const providerConfig = await getProviderConfig().catch(() => null);
+  const display = {
+    showMarquee: providerConfig?.showMarquee !== false,
+    showTodayRate: providerConfig?.showTodayRate !== false,
+  };
 
   try {
     const result = await goldRateService.getRates();
@@ -103,6 +110,7 @@ export const getLiveRates = async (req, res) => {
       success: true,
       liveAvailable: true,
       ratesAvailable: true,
+      display,
       cached: result.meta?.cached ?? false,
       stale: false,
       source: 'MCX Indian Bullion spot rates with live market ticker',
@@ -206,6 +214,7 @@ export const getLiveRates = async (req, res) => {
       success: true,
       liveAvailable: false,
       ratesAvailable: false,
+      display,
       cached: false,
       stale: true,
       source: isLimit ? 'Rate API Limit Reached' : 'Live Rate Feed Updating',
