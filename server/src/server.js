@@ -201,14 +201,9 @@ app.use(errorHandler);
 if (!process.env.VERCEL) {
   startGullakScheduler();
   app.listen(PORT, () => {
-    console.log(`\n✦✦✦✦✦✦✦✦✦✦✦✦✦✦✦✦✦✦✦✦✦✦✦✦✦✦✦✦✦✦✦✦✦✦✦✦✦✦✦✦✦✦✦✦✦✦✦✦✦✦✦`);
-    console.log(`✦ BL JEWELS — API SERVER RUNNING ON PORT ${PORT} ✦`);
-    console.log(`✦ Purity with Auspiciousness ✦`);
-    console.log(`✦ Client: ${CLIENT_URL} (Local: http://localhost:5173)`);
-    console.log(`✦ Admin: ${ADMIN_URL} (Local: http://localhost:5174)`);
-    console.log(`✦ Server: ${SERVER_URL} (Local: http://localhost:${PORT})`);
-    console.log(`✦ Health: http://localhost:${PORT}/api/v1/health`);
-    console.log(`✦✦✦✦✦✦✦✦✦✦✦✦✦✦✦✦✦✦✦✦✦✦✦✦✦✦✦✦✦✦✦✦✦✦✦✦✦✦✦✦✦✦✦✦✦✦✦✦✦✦✦\n`);
+    if (process.env.NODE_ENV !== 'production') {
+      console.log(`✦ BL JEWELS API running on port ${PORT} (Health: http://localhost:${PORT}/api/v1/health)`);
+    }
   });
 }
 

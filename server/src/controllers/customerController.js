@@ -44,13 +44,15 @@ export const sendCode = purpose => async (req, res) => {
         });
       } catch (mailErr) {
         console.warn('customerController mail send error:', mailErr.message);
+        return res.status(503).json({ message: 'Could not send email. Please try again later.' });
       }
+    } else if (!isEmailConfigured()) {
+      return res.status(503).json({ message: 'Email service is not configured right now.' });
     }
     res.json({
       success: true,
       message: 'Verification code sent to your email.',
       retryAfter: 60,
-      ...(process.env.NODE_ENV !== 'production' ? { otp, demoOtp: otp } : {}),
     });
   } catch (error) {
     if (error.code === 11000) return res.status(429).json({ message: 'Please wait 60 seconds before requesting another code.' });

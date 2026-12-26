@@ -23,9 +23,6 @@ const makeDigest = (email, purpose, otp) =>
     .update(`${String(email).toLowerCase().trim()}:${purpose}:${otp}`)
     .digest('hex');
 
-const nonProdOtpPayload = (otp) =>
-  process.env.NODE_ENV !== 'production' ? { otp, demoOtp: otp } : {};
-
 const safeUser = (user) => ({
   id: user._id || user.id,
   name: user.name,
@@ -108,7 +105,6 @@ export const initiateRegister = async (req, res) => {
     }
 
     let emailSent = false;
-    let emailReason = '';
     if (isEmailConfigured()) {
       try {
         const result = await sendAuthOtpEmail({
@@ -120,8 +116,14 @@ export const initiateRegister = async (req, res) => {
         emailSent = Boolean(result?.sent);
       } catch (err) {
         console.warn('Registration OTP email send error:', err.message);
-        emailReason = err.message;
       }
+    }
+
+    if (!emailSent) {
+      return res.status(503).json({
+        success: false,
+        message: 'Unable to send verification code email. Please check email service configuration or try again.',
+      });
     }
 
     return res.status(200).json({
@@ -129,9 +131,7 @@ export const initiateRegister = async (req, res) => {
       requireOtp: true,
       email: cleanEmail,
       message: `A 6-digit verification code has been dispatched to ${cleanEmail}. Please enter it to complete registration.`,
-      emailSent,
-      emailReason,
-      ...nonProdOtpPayload(otp),
+      emailSent: true,
     });
   } catch (error) {
     console.error('initiateRegister error:', error);
@@ -356,7 +356,6 @@ export const login = async (req, res) => {
     }
 
     let emailSent = false;
-    let emailReason = '';
     if (isEmailConfigured()) {
       try {
         const result = await sendAuthOtpEmail({
@@ -368,8 +367,14 @@ export const login = async (req, res) => {
         emailSent = Boolean(result?.sent);
       } catch (err) {
         console.warn('Login OTP email send error:', err.message);
-        emailReason = err.message;
       }
+    }
+
+    if (!emailSent) {
+      return res.status(503).json({
+        success: false,
+        message: 'Unable to send login verification code email. Please try again shortly.',
+      });
     }
 
     return res.json({
@@ -377,9 +382,7 @@ export const login = async (req, res) => {
       requireOtp: true,
       email: user.email,
       message: `A 6-digit verification code has been dispatched to ${user.email}.`,
-      emailSent,
-      emailReason,
-      ...nonProdOtpPayload(otp),
+      emailSent: true,
     });
   } catch (error) {
     console.error('login error:', error);
@@ -542,11 +545,17 @@ export const resendAuthOtp = async (req, res) => {
       }
     }
 
+    if (!emailSent) {
+      return res.status(503).json({
+        success: false,
+        message: 'Unable to resend verification code email. Please try again later.',
+      });
+    }
+
     return res.json({
       success: true,
       message: `A new verification code has been dispatched to ${cleanEmail}.`,
-      emailSent,
-      ...nonProdOtpPayload(otp),
+      emailSent: true,
     });
   } catch (error) {
     console.error('resendAuthOtp error:', error);
@@ -634,7 +643,6 @@ export const forgotPassword = async (req, res) => {
     await user.save();
 
     let emailSent = false;
-    let emailReason = '';
     if (isEmailConfigured()) {
       try {
         const result = await sendPasswordResetOtpEmail({
@@ -645,16 +653,20 @@ export const forgotPassword = async (req, res) => {
         emailSent = Boolean(result?.sent);
       } catch (err) {
         console.warn('Password reset email error:', err.message);
-        emailReason = err.message;
       }
+    }
+
+    if (!emailSent) {
+      return res.status(503).json({
+        success: false,
+        message: 'Unable to dispatch password reset code email. Please verify SMTP settings.',
+      });
     }
 
     return res.json({
       success: true,
       message: `A 6-digit verification code has been dispatched to ${user.email}.`,
-      emailSent,
-      emailReason,
-      ...nonProdOtpPayload(otp),
+      emailSent: true,
     });
   } catch (error) {
     console.error('forgotPassword error:', error);
@@ -796,7 +808,6 @@ export const requestAdminCredentialOtp = async (req, res) => {
     }
 
     let emailSent = false;
-    let emailReason = '';
     if (isEmailConfigured()) {
       try {
         const result = await sendAdminSecurityOtpEmail({
@@ -808,8 +819,14 @@ export const requestAdminCredentialOtp = async (req, res) => {
         emailSent = Boolean(result?.sent);
       } catch (err) {
         console.warn('Admin security OTP email send error:', err.message);
-        emailReason = err.message;
       }
+    }
+
+    if (!emailSent) {
+      return res.status(503).json({
+        success: false,
+        message: 'Unable to dispatch security authorization OTP email. Please verify SMTP settings.',
+      });
     }
 
     const actionText = action === 'password'
@@ -821,9 +838,7 @@ export const requestAdminCredentialOtp = async (req, res) => {
     return res.json({
       success: true,
       message: `Security authorization code for ${actionText} sent to ${adminEmail}.`,
-      emailSent,
-      emailReason,
-      ...nonProdOtpPayload(otp),
+      emailSent: true,
     });
   } catch (error) {
     console.error('requestAdminCredentialOtp error:', error);

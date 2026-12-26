@@ -546,24 +546,30 @@ export const sendGullakEmailOtp = async (req, res) => {
     let emailSent = false;
     if (isEmailConfigured()) {
       try {
-        await sendAuthOtpEmail({
+        const result = await sendAuthOtpEmail({
           to: cleanEmail,
           otp,
           userName,
           type: 'gullak_enroll',
         });
-        emailSent = true;
+        emailSent = Boolean(result?.sent);
       } catch (mailErr) {
         console.warn('sendGullakEmailOtp email dispatch failed:', mailErr.message);
       }
     }
 
+    if (!emailSent) {
+      return res.status(503).json({
+        success: false,
+        message: 'Unable to send Email OTP right now. Please check email settings or try again.',
+      });
+    }
+
     return res.json({
       success: true,
       email: cleanEmail,
-      emailSent,
+      emailSent: true,
       message: `6-digit Email OTP sent to ${cleanEmail}. Check your inbox/spam folder.`,
-      ...(process.env.NODE_ENV !== 'production' ? { otp, demoOtp: otp } : {}),
     });
   } catch (error) {
     return res.status(500).json({ success: false, message: error.message });
