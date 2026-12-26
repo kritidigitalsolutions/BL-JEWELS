@@ -24,7 +24,7 @@ import {
 import { useCartStore } from '../../store/cartStore';
 import { useAuthStore } from '../../store/authStore';
 import { useUIStore } from '../../store/uiStore';
-import { categoryService, rateService, productService, settingService, gullakService } from '../../services/api';
+import { categoryService, rateService, productService, settingService, gullakService, getAdminUrl } from '../../services/api';
 import { ShagunGullakLogoIcon } from '../gullak/GullakIcons';
 
 export const Navbar = () => {
@@ -831,7 +831,7 @@ export const Navbar = () => {
 
                         {user?.role === 'admin' && (
                           <a
-                            href={import.meta.env.VITE_ADMIN_URL || 'http://localhost:5174'}
+                            href={getAdminUrl()}
                             target="_blank"
                             rel="noopener noreferrer"
                             className="flex items-center justify-between px-3 py-2 text-xs text-[#930303] font-semibold bg-[#930303]/5 hover:bg-[#930303]/10 rounded-xl transition-colors my-1"
@@ -1285,7 +1285,7 @@ export const Navbar = () => {
 
             {user?.role === 'admin' && (
               <a
-                href={import.meta.env.VITE_ADMIN_URL || 'http://localhost:5174'}
+                href={getAdminUrl()}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="flex items-center justify-between text-[#930303] font-semibold py-1.5 px-3 bg-[#930303]/5 rounded-xl border border-[#930303]/20"

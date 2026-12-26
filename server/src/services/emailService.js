@@ -836,7 +836,7 @@ export const sendGullakReminderEmail = async ({
         ? 'Due Today — Pay before midnight to avoid a late payment mark'
         : `Due in ${daysRemaining} day(s) (${formattedDue})`;
 
-    const payUrl = `${process.env.CLIENT_URL || 'https://client-six-eta-24.vercel.app'}/shagun-gullak?pay=${encodeURIComponent(gullakId)}`;
+    const payUrl = `${process.env.CLIENT_URL || 'https://bljewels.in'}/shagun-gullak?pay=${encodeURIComponent(gullakId)}`;
 
     await transporter.sendMail({
       from: `"BL Jewels — Shagun Gullak" <${user}>`,
@@ -1002,7 +1002,7 @@ export const sendGullakKycSubmittedEmail = async ({
       auth: { user, pass },
     });
 
-    const baseUrl = (process.env.CLIENT_URL || 'https://client-six-eta-24.vercel.app').replace(/\/$/, '');
+    const baseUrl = (process.env.CLIENT_URL || 'https://bljewels.in').replace(/\/$/, '');
     const trackUrl = `${baseUrl}/account?tab=gullak`;
     const safeName = escapeHtml(subscriberName || 'Valued Patron');
     const safeId = escapeHtml(gullakId || '');
@@ -1111,7 +1111,7 @@ export const sendGullakKycApprovedEmail = async ({
       auth: { user, pass },
     });
 
-    const baseUrl = (process.env.CLIENT_URL || 'https://client-six-eta-24.vercel.app').replace(/\/$/, '');
+    const baseUrl = (process.env.CLIENT_URL || 'https://bljewels.in').replace(/\/$/, '');
     const payUrl = `${baseUrl}/shagun-gullak?pay=${encodeURIComponent(gullakId)}`;
     const accountUrl = `${baseUrl}/account?tab=gullak`;
 
@@ -1260,7 +1260,7 @@ export const sendGullakKycRejectedEmail = async ({
       auth: { user, pass },
     });
 
-    const baseUrl = (process.env.CLIENT_URL || 'https://client-six-eta-24.vercel.app').replace(/\/$/, '');
+    const baseUrl = (process.env.CLIENT_URL || 'https://bljewels.in').replace(/\/$/, '');
     const reuploadUrl = `${baseUrl}/account?tab=gullak`;
     const safeName = escapeHtml(subscriberName || 'Valued Patron');
     const safeId = escapeHtml(gullakId || '');
@@ -1348,7 +1348,7 @@ export const sendGullakPlanDeletedEmail = async ({
       auth: { user, pass },
     });
 
-    const baseUrl = (process.env.CLIENT_URL || 'https://client-six-eta-24.vercel.app').replace(/\/$/, '');
+    const baseUrl = (process.env.CLIENT_URL || 'https://bljewels.in').replace(/\/$/, '');
     const dashboardUrl = `${baseUrl}/account?tab=gullak`;
     const contactUrl = `${baseUrl}/contact`;
     const safeName = escapeHtml(subscriberName || 'Valued Patron');

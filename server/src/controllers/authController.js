@@ -2,7 +2,7 @@ import { getDbStatus } from '../config/db.js';
 import User from '../models/User.js';
 import EmailChallenge from '../models/EmailChallenge.js';
 import { memoryStore } from '../config/memoryStore.js';
-import { generateTokens } from '../utils/generateToken.js';
+import { generateTokens, getRefreshCookieOptions } from '../utils/generateToken.js';
 import {
   isEmailConfigured,
   sendPasswordResetOtpEmail,
@@ -200,11 +200,7 @@ export const verifyRegisterOtp = async (req, res) => {
 
       const { accessToken, refreshToken } = generateTokens(user._id, user.role);
 
-      res.cookie('refreshToken', refreshToken, {
-        httpOnly: true,
-        secure: process.env.NODE_ENV === 'production',
-        maxAge: 7 * 24 * 60 * 60 * 1000,
-      });
+      res.cookie('refreshToken', refreshToken, getRefreshCookieOptions(req));
 
       return res.status(201).json({
         success: true,
@@ -314,11 +310,7 @@ export const login = async (req, res) => {
     // 1-Click Demo User Bypass: demo@bljewels.com
     if (user.email === 'demo@bljewels.com' && password === 'DemoUser123!') {
       const { accessToken, refreshToken } = generateTokens(user._id || user.id, user.role);
-      res.cookie('refreshToken', refreshToken, {
-        httpOnly: true,
-        secure: process.env.NODE_ENV === 'production',
-        maxAge: 7 * 24 * 60 * 60 * 1000,
-      });
+      res.cookie('refreshToken', refreshToken, getRefreshCookieOptions(req));
       return res.json({
         success: true,
         accessToken,
@@ -329,11 +321,7 @@ export const login = async (req, res) => {
     // Admin direct access (preserves port 5174 executive panel login)
     if (user.role === 'admin') {
       const { accessToken, refreshToken } = generateTokens(user._id || user.id, user.role);
-      res.cookie('refreshToken', refreshToken, {
-        httpOnly: true,
-        secure: process.env.NODE_ENV === 'production',
-        maxAge: 7 * 24 * 60 * 60 * 1000,
-      });
+      res.cookie('refreshToken', refreshToken, getRefreshCookieOptions(req));
       return res.json({
         success: true,
         accessToken,
@@ -456,11 +444,7 @@ export const verifyLoginOtp = async (req, res) => {
 
     const { accessToken, refreshToken } = generateTokens(user._id || user.id, user.role);
 
-    res.cookie('refreshToken', refreshToken, {
-      httpOnly: true,
-      secure: process.env.NODE_ENV === 'production',
-      maxAge: 7 * 24 * 60 * 60 * 1000,
-    });
+    res.cookie('refreshToken', refreshToken, getRefreshCookieOptions(req));
 
     return res.json({
       success: true,
@@ -585,7 +569,7 @@ export const getMe = async (req, res) => {
 };
 
 export const logout = (req, res) => {
-  res.clearCookie('refreshToken');
+  res.clearCookie('refreshToken', getRefreshCookieOptions(req, undefined));
   res.json({ success: true, message: 'Logged out successfully.' });
 };
 

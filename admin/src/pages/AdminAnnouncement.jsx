@@ -17,7 +17,7 @@ import {
   Smartphone,
   Monitor
 } from 'lucide-react';
-import { settingService } from '../services/api';
+import { settingService, getStorefrontUrl } from '../services/api';
 import { toast } from 'sonner';
 
 const DEFAULT_CONFIG = {
@@ -166,7 +166,7 @@ export const AdminAnnouncement = () => {
 
         <div className="flex items-center gap-3">
           <a
-            href={import.meta.env.VITE_STOREFRONT_URL || 'http://localhost:5173'}
+            href={getStorefrontUrl()}
             target="_blank"
             rel="noopener noreferrer"
             className="hidden sm:inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-stone-200 text-stone-600 hover:text-[#930303] hover:bg-white text-xs font-medium transition-colors shadow-xs"

@@ -29,7 +29,7 @@ import {
   ArrowRight,
   Key,
 } from 'lucide-react';
-import { settingsService, legalService, authService } from '../services/api';
+import { settingsService, legalService, authService, getStorefrontUrl } from '../services/api';
 import { useAuthStore } from '../store/authStore';
 import { RichTextEditor } from '../components/RichTextEditor';
 import OtpInput from '../components/OtpInput';
@@ -490,7 +490,7 @@ export const AdminSettings = () => {
     }
   };
 
-  const storefrontBase = import.meta.env.VITE_STOREFRONT_URL || 'http://localhost:5173';
+  const storefrontBase = getStorefrontUrl();
 
   return (
     <div className="p-4 sm:p-6 lg:p-8 max-w-7xl mx-auto space-y-6">

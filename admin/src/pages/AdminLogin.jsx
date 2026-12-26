@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { ShieldCheck, ArrowRight, Eye, EyeOff, KeyRound, Mail, Lock, X, CheckCircle2, RotateCw, Zap, Sparkles } from 'lucide-react';
 import { useAuthStore } from '../store/authStore';
-import { authService } from '../services/api';
+import { authService, getStorefrontUrl } from '../services/api';
 import Lightfall from '../components/Lightfall';
 import OtpInput from '../components/OtpInput';
 
@@ -345,7 +345,7 @@ export const AdminLogin = () => {
         </div>
 
         <div className="text-center pt-2">
-          <a href={import.meta.env.VITE_STOREFRONT_URL || 'http://localhost:5173'} className="text-xs text-stone-300 hover:text-[#FFD700] transition-colors font-medium">
+          <a href={getStorefrontUrl()} className="text-xs text-stone-300 hover:text-[#FFD700] transition-colors font-medium">
             ← Return to Customer Storefront
           </a>
         </div>

@@ -9,7 +9,7 @@ import EmailChallenge from '../models/EmailChallenge.js';
 import User from '../models/User.js';
 import { getDbStatus } from '../config/db.js';
 import { memoryStore } from '../config/memoryStore.js';
-import { generateTokens } from '../utils/generateToken.js';
+import { generateTokens, getRefreshCookieOptions } from '../utils/generateToken.js';
 import { runWithOptionalTransaction } from '../utils/dbTransaction.js';
 import {
   getOrCreateGullakConfig,
@@ -921,11 +921,7 @@ export const enrollGullakPlan = async (req, res) => {
     // Auto-sign in guest/email-verified customer so their User Dashboard works right away
     if (ownerUser && (!req.user?._id || String(req.user._id) !== String(ownerUser._id))) {
       issuedSessionTokens = generateTokens(ownerUser._id, ownerUser.role);
-      res.cookie('refreshToken', issuedSessionTokens.refreshToken, {
-        httpOnly: true,
-        secure: process.env.NODE_ENV === 'production',
-        maxAge: 7 * 24 * 60 * 60 * 1000,
-      });
+      res.cookie('refreshToken', issuedSessionTokens.refreshToken, getRefreshCookieOptions(req));
     }
 
     return res.status(201).json({

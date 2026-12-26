@@ -20,7 +20,7 @@ import {
   Eye,
   EyeOff,
 } from 'lucide-react';
-import { categoryService, uploadService, settingService } from '../services/api';
+import { categoryService, uploadService, settingService, getStorefrontUrl } from '../services/api';
 
 export const AdminCategories = () => {
   const [categories, setCategories] = useState([]);
@@ -712,7 +712,7 @@ export const AdminCategories = () => {
                     <td className="py-3.5 px-4 text-right">
                       <div className="flex items-center justify-end gap-1.5">
                         <a
-                          href={`${import.meta.env.VITE_STOREFRONT_URL || 'http://localhost:5173'}/collections/${cat.slug}`}
+                          href={`${getStorefrontUrl()}/collections/${cat.slug}`}
                           target="_blank"
                           rel="noopener noreferrer"
                           className="p-1.5 rounded-lg text-stone-400 hover:text-[#930303] hover:bg-stone-100 transition-colors"

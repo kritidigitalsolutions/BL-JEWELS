@@ -40,6 +40,12 @@ import { startGullakScheduler } from './services/gullakScheduler.js';
 
 const app = express();
 const PORT = process.env.PORT || 5000;
+const normalizeOrigin = (value = '') => String(value || '').trim().replace(/\/+$/, '');
+const CLIENT_URL = normalizeOrigin(process.env.CLIENT_URL) || 'https://bljewels.in';
+const ADMIN_URL = normalizeOrigin(process.env.ADMIN_URL) || 'https://admin.bljewels.in';
+const SERVER_URL = normalizeOrigin(process.env.SERVER_URL) || 'https://server.bljewels.in';
+
+app.set('trust proxy', 1);
 
 // Connect to MongoDB on cold start
 connectDB().catch((err) => {
@@ -52,34 +58,46 @@ app.use(helmet({
 }));
 
 // Allowed Origins for Storefront Client & Executive Admin CMS
-const allowedOrigins = [
-  'https://client-six-eta-24.vercel.app',
-  'https://admin-xi-five-53.vercel.app',
-  'https://server-orpin-three-43.vercel.app',
-  process.env.CLIENT_URL,
-  process.env.ADMIN_URL,
-  'http://localhost:5173',
-  'http://localhost:5174',
-  'http://127.0.0.1:5173',
-  'http://127.0.0.1:5174',
-].filter(Boolean).map((o) => o.replace(/\/+$/, '')); // Strip any trailing slashes
+const extraCorsOrigins = String(process.env.CORS_ORIGINS || '')
+  .split(',')
+  .map((o) => normalizeOrigin(o))
+  .filter(Boolean);
+
+const allowedOrigins = Array.from(
+  new Set(
+    [
+      'https://bljewels.in',
+      'https://www.bljewels.in',
+      'https://admin.bljewels.in',
+      'https://server.bljewels.in',
+      'https://client-six-eta-24.vercel.app',
+      'https://admin-xi-five-53.vercel.app',
+      'https://server-orpin-three-43.vercel.app',
+      CLIENT_URL,
+      ADMIN_URL,
+      SERVER_URL,
+      'http://localhost:5173',
+      'http://localhost:5174',
+      'http://localhost:4173',
+      'http://localhost:4174',
+      'http://127.0.0.1:5173',
+      'http://127.0.0.1:5174',
+      ...extraCorsOrigins,
+    ]
+      .filter(Boolean)
+      .map((o) => normalizeOrigin(o))
+  )
+);
 
 const corsOptions = {
   origin: function (origin, callback) {
-    // Allow server-to-server or same-origin requests with no Origin header
+    // Allow server-to-server, curl, or same-origin requests with no Origin header
     if (!origin) return callback(null, true);
 
-    const cleanOrigin = origin.replace(/\/+$/, '');
+    const cleanOrigin = normalizeOrigin(origin);
     const isLocalOrigin = /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/i.test(cleanOrigin);
-    const isProductionPreview =
-      cleanOrigin === 'https://client-six-eta-24.vercel.app' ||
-      cleanOrigin === 'https://admin-xi-five-53.vercel.app';
 
-    if (
-      allowedOrigins.includes(cleanOrigin) ||
-      isProductionPreview ||
-      (process.env.NODE_ENV !== 'production' && isLocalOrigin)
-    ) {
+    if (allowedOrigins.includes(cleanOrigin) || isLocalOrigin) {
       return callback(null, true);
     }
 
@@ -88,6 +106,7 @@ const corsOptions = {
   credentials: true,
   methods: ['GET', 'POST', 'PUT', 'DELETE', 'PATCH', 'OPTIONS'],
   allowedHeaders: ['Content-Type', 'Authorization', 'X-Requested-With', 'Accept', 'x-access-token'],
+  optionsSuccessStatus: 204,
 };
 
 app.use(cors(corsOptions));
@@ -111,8 +130,9 @@ app.get('/', (req, res) => {
     tagline: 'Purity with Auspiciousness',
     version: '1.0.0',
     status: 'operational',
-    clientUrl: 'https://client-six-eta-24.vercel.app',
-    adminUrl: 'https://admin-xi-five-53.vercel.app',
+    clientUrl: CLIENT_URL,
+    adminUrl: ADMIN_URL,
+    serverUrl: SERVER_URL,
     endpoints: {
       health: '/api/v1/health',
       products: '/api/v1/products',
@@ -131,8 +151,9 @@ app.get('/api/v1/health', (req, res) => {
     status: 'online',
     brand: 'BL Jewels',
     tagline: 'Purity with Auspiciousness',
-    clientUrl: 'https://client-six-eta-24.vercel.app',
-    adminUrl: 'https://admin-xi-five-53.vercel.app',
+    clientUrl: CLIENT_URL,
+    adminUrl: ADMIN_URL,
+    serverUrl: SERVER_URL,
     timestamp: new Date().toISOString(),
   });
 });
@@ -177,8 +198,9 @@ if (!process.env.VERCEL) {
     console.log(`\n✦✦✦✦✦✦✦✦✦✦✦✦✦✦✦✦✦✦✦✦✦✦✦✦✦✦✦✦✦✦✦✦✦✦✦✦✦✦✦✦✦✦✦✦✦✦✦✦✦✦✦`);
     console.log(`✦ BL JEWELS — API SERVER RUNNING ON PORT ${PORT} ✦`);
     console.log(`✦ Purity with Auspiciousness ✦`);
-    console.log(`✦ Client: https://client-six-eta-24.vercel.app`);
-    console.log(`✦ Admin: https://admin-xi-five-53.vercel.app`);
+    console.log(`✦ Client: ${CLIENT_URL} (Local: http://localhost:5173)`);
+    console.log(`✦ Admin: ${ADMIN_URL} (Local: http://localhost:5174)`);
+    console.log(`✦ Server: ${SERVER_URL} (Local: http://localhost:${PORT})`);
     console.log(`✦ Health: http://localhost:${PORT}/api/v1/health`);
     console.log(`✦✦✦✦✦✦✦✦✦✦✦✦✦✦✦✦✦✦✦✦✦✦✦✦✦✦✦✦✦✦✦✦✦✦✦✦✦✦✦✦✦✦✦✦✦✦✦✦✦✦✦\n`);
   });

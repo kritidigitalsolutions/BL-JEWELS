@@ -1,13 +1,27 @@
 import axios from 'axios';
 
+const isLocalHost = () =>
+  typeof window !== 'undefined' &&
+  (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1');
+
 const getApiBaseUrl = () => {
+  if (isLocalHost()) {
+    if (import.meta.env.DEV && import.meta.env.VITE_API_URL) {
+      return import.meta.env.VITE_API_URL.replace(/\/+$/, '');
+    }
+    return 'http://localhost:5000/api/v1';
+  }
   if (import.meta.env.VITE_API_URL) {
     return import.meta.env.VITE_API_URL.replace(/\/+$/, '');
   }
-  if (typeof window !== 'undefined' && window.location.hostname !== 'localhost' && window.location.hostname !== '127.0.0.1') {
-    return 'https://server-orpin-three-43.vercel.app/api/v1';
+  return 'https://server.bljewels.in/api/v1';
+};
+
+export const getStorefrontUrl = () => {
+  if (isLocalHost()) {
+    return ((import.meta.env.DEV && import.meta.env.VITE_STOREFRONT_URL) || 'http://localhost:5173').replace(/\/+$/, '');
   }
-  return 'http://localhost:5000/api/v1';
+  return (import.meta.env.VITE_STOREFRONT_URL || 'https://bljewels.in').replace(/\/+$/, '');
 };
 
 const API_BASE_URL = getApiBaseUrl();

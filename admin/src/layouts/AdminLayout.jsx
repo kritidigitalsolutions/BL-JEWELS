@@ -13,7 +13,7 @@ import {
   Bell,
 } from 'lucide-react';
 import { useAuthStore } from '../store/authStore';
-import { adminBadgeService, gullakService } from '../services/api';
+import { adminBadgeService, gullakService, getStorefrontUrl } from '../services/api';
 import { ADMIN_NAV_GROUPS, findActiveNavMeta, isNavItemActive } from '../lib/navGroups';
 import { GullakIcon } from '../components/GullakIcon';
 
@@ -131,7 +131,7 @@ export const AdminLayout = () => {
     });
   };
 
-  const storefront = import.meta.env.VITE_STOREFRONT_URL || 'http://localhost:5173';
+  const storefront = getStorefrontUrl();
   const initials = (user?.name || 'Admin')
     .split(' ')
     .slice(0, 2)

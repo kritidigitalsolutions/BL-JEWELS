@@ -24,3 +24,18 @@ export const generateTokens = (userId, role) => {
   return { accessToken, refreshToken };
 };
 
+export const getRefreshCookieOptions = (req, maxAgeMs = 7 * 24 * 60 * 60 * 1000) => {
+  const forwardedProto = String(req?.headers?.['x-forwarded-proto'] || '')
+    .split(',')[0]
+    .trim()
+    .toLowerCase();
+  const isHttps = Boolean(req?.secure || forwardedProto === 'https');
+  return {
+    httpOnly: true,
+    secure: isHttps,
+    sameSite: isHttps ? 'none' : 'lax',
+    path: '/',
+    ...(maxAgeMs !== undefined ? { maxAge: maxAgeMs } : {}),
+  };
+};
+

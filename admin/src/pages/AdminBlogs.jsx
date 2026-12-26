@@ -19,7 +19,7 @@ import {
   Clock,
   Tag,
 } from 'lucide-react';
-import { blogService, settingService, uploadService } from '../services/api';
+import { blogService, settingService, uploadService, getStorefrontUrl } from '../services/api';
 import { RichTextEditor } from '../components/RichTextEditor';
 import { toast } from 'sonner';
 
@@ -124,7 +124,7 @@ export const AdminBlogs = () => {
   const [loadingSeo, setLoadingSeo] = useState(true);
   const [savingSeo, setSavingSeo] = useState(false);
 
-  const storefrontUrl = import.meta.env.VITE_STOREFRONT_URL || 'http://localhost:5173';
+  const storefrontUrl = getStorefrontUrl();
 
   const fetchBlogs = async () => {
     setLoadingBlogs(true);
