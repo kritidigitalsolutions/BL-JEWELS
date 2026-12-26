@@ -16,6 +16,7 @@ import {
   FileText,
   ZoomIn,
   Mail,
+  AlertCircle,
 } from 'lucide-react';
 import { api, gullakService, uploadService } from '../../services/api';
 import { useAuthStore } from '../../store/authStore';
@@ -77,15 +78,23 @@ const INDIAN_STATES = [
 
 const isPdfUrl = (url = '') => /\.pdf(\?|$)/i.test(String(url || ''));
 
-const DocUploadTile = ({ label, url, uploading, onUpload, onPreview }) => (
-  <div className="p-3 rounded-xl bg-white border border-stone-200 flex flex-col justify-between gap-2.5">
+const DocUploadTile = ({ label, url, uploading, onUpload, onPreview, hasError = false, required = true }) => (
+  <div
+    className={`p-3 rounded-xl bg-white border flex flex-col justify-between gap-2.5 transition-colors ${
+      hasError ? 'border-red-500 ring-1 ring-red-400 bg-red-50/40' : 'border-stone-200'
+    }`}
+  >
     <div className="flex items-center justify-between gap-1.5">
-      <span className="text-[11px] font-bold text-stone-800 leading-tight">{label} *</span>
-      {url && (
+      <span className="text-[11px] font-bold text-stone-800 leading-tight">
+        {label} {required ? '*' : ''}
+      </span>
+      {url ? (
         <span className="text-[10px] font-bold text-emerald-700 inline-flex items-center gap-0.5 shrink-0">
           <FileCheck2 size={11} /> Ready
         </span>
-      )}
+      ) : hasError ? (
+        <span className="text-[10px] font-bold text-red-700 shrink-0">Missing</span>
+      ) : null}
     </div>
 
     {url && (
@@ -197,11 +206,17 @@ export const GullakEnrollModal = ({
   const [acceptedTerms, setAcceptedTerms] = useState(false);
 
   const [errorMsg, setErrorMsg] = useState('');
+  const [missingFields, setMissingFields] = useState([]);
+  const [fieldErrors, setFieldErrors] = useState({});
+  const [skipNomineeForNow, setSkipNomineeForNow] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [enrolledPlan, setEnrolledPlan] = useState(null);
   const [checkingDraft, setCheckingDraft] = useState(false);
   const [resumedNotice, setResumedNotice] = useState('');
   const [draftSavedHint, setDraftSavedHint] = useState(false);
+
+  const modalBodyRef = useRef(null);
+  const alertBoxRef = useRef(null);
 
   // Email-only OTP verification state (no mobile OTP)
   const [emailOtpSent, setEmailOtpSent] = useState(false);
@@ -260,6 +275,9 @@ export const GullakEnrollModal = ({
     setNomPanCard({ url: '', publicId: '' });
 
     setAcceptedTerms(false);
+    setSkipNomineeForNow(false);
+    setMissingFields([]);
+    setFieldErrors({});
     setVerifiedEmail('');
     setEmailVerificationToken('');
     setEmailOtpSent(false);
@@ -417,7 +435,7 @@ export const GullakEnrollModal = ({
       setStep(targetStep);
       const p10 = getPhone10(sub.phone || draft?.phoneRaw || fallbackPhone);
       setResumedNotice(
-        `Welcome back! Resumed your pending application for +91 ${p10} at Step ${targetStep} of 2 (${draft?.stoppedAtStage || 'Pending Progress'}).`
+        `Welcome back! Resumed your pending application for +91 ${p10} at Page ${targetStep} of 2 (${draft?.stoppedAtStage || 'Pending Progress'}).`
       );
     },
     []
@@ -455,6 +473,8 @@ export const GullakEnrollModal = ({
     const seedPhone10 = getPhone10(seedPhone);
 
     setErrorMsg('');
+    setMissingFields([]);
+    setFieldErrors({});
     setEnrolledPlan(null);
     setResumedNotice('');
     setDraftSavedHint(false);
@@ -490,7 +510,7 @@ export const GullakEnrollModal = ({
                 monthlyAmount: Number(seedAmount) || minAmt,
                 dueDayOfMonth: autoDueDay,
                 currentStep: 1,
-                eventAction: 'Opened Enrollment Form (Step 1)',
+                eventAction: 'Opened Enrollment Form (Page 1)',
                 subscriberDetails: {
                   fullName: user?.name || '',
                   phone: seedPhone,
@@ -593,7 +613,7 @@ export const GullakEnrollModal = ({
         fetch(`${api.defaults.baseURL}/gullak/enroll/draft`, {
           method: 'PUT',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ ...payload, eventAction: `Left Page / Closed Tab at Step ${step}` }),
+          body: JSON.stringify({ ...payload, eventAction: `Left Page / Closed Tab at Page ${step}` }),
           credentials: 'include',
           keepalive: true,
         });
@@ -621,7 +641,7 @@ export const GullakEnrollModal = ({
   const handleCloseModal = () => {
     if (step < 3 && getPhone10(phone) && checkedPhoneRef.current === getPhone10(phone)) {
       if (saveTimerRef.current) clearTimeout(saveTimerRef.current);
-      saveDraftNow({ eventAction: `Closed / Cancelled Popup at Step ${step}` });
+      saveDraftNow({ eventAction: `Closed / Cancelled Popup at Page ${step}` });
     }
     onClose();
   };
@@ -671,7 +691,7 @@ export const GullakEnrollModal = ({
       setOtpCooldown(30);
       setOtpInfoMsg(res.message || `6-digit OTP sent to ${cleanSubEmail}`);
       if (getPhone10(phone)) {
-        saveDraftNow({ eventAction: 'Requested Email OTP (Step 1)' });
+        saveDraftNow({ eventAction: 'Requested Email OTP (Page 1)' });
       }
     } catch (err) {
       setErrorMsg(err.response?.data?.message || 'Unable to send Email OTP.');
@@ -701,7 +721,7 @@ export const GullakEnrollModal = ({
       setEmailOtpInput('');
       setOtpInfoMsg('Email verified successfully!');
       if (getPhone10(phone)) {
-        saveDraftNow({ emailVerificationToken: token, eventAction: 'Verified Email OTP (Step 1)' });
+        saveDraftNow({ emailVerificationToken: token, eventAction: 'Verified Email OTP (Page 1)' });
       }
     } catch (err) {
       setErrorMsg(err.response?.data?.message || 'Invalid or expired Email OTP.');
@@ -710,55 +730,99 @@ export const GullakEnrollModal = ({
     }
   };
 
+  const scrollAlertIntoView = () => {
+    setTimeout(() => {
+      alertBoxRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }, 30);
+  };
+
   const validateSubscriberStep = () => {
-    if (!fullName.trim() || !phone.trim() || !email.trim() || !dob) {
-      setErrorMsg('Please fill Subscriber Full Name, Mobile Number, Email and Date of Birth.');
-      return false;
-    }
-    if (!isEmailAlreadyVerified) {
-      setErrorMsg('Please verify your Email Address using the 6-digit Email OTP (no mobile OTP needed).');
-      return false;
+    const errs = {};
+    const missing = [];
+
+    if (!fullName.trim()) {
+      errs.fullName = true;
+      missing.push('Subscriber Full Name');
     }
     const digits = phone.replace(/\D/g, '');
     if (digits.length < 10) {
-      setErrorMsg('Please enter a valid 10-digit Subscriber mobile number.');
-      return false;
+      errs.phone = true;
+      missing.push('10-digit Mobile Number');
     }
-    const birth = new Date(dob);
-    const now = new Date();
-    let age = now.getFullYear() - birth.getFullYear();
-    const m = now.getMonth() - birth.getMonth();
-    if (m < 0 || (m === 0 && now.getDate() < birth.getDate())) age--;
-    if (age < 18) {
-      setErrorMsg('Subscriber must be 18 years or older to enroll in Shagun Gullak.');
-      return false;
+    if (!email.trim() || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanSubEmail)) {
+      errs.email = true;
+      missing.push('Valid Email Address');
+    } else if (!isEmailAlreadyVerified) {
+      errs.emailOtp = true;
+      missing.push('Email OTP Verification');
+    }
+    if (!dob) {
+      errs.dob = true;
+      missing.push('Date of Birth (18+)');
+    } else {
+      const birth = new Date(dob);
+      const now = new Date();
+      let age = now.getFullYear() - birth.getFullYear();
+      const m = now.getMonth() - birth.getMonth();
+      if (m < 0 || (m === 0 && now.getDate() < birth.getDate())) age--;
+      if (age < 18) {
+        errs.dob = true;
+        missing.push('Age must be 18+ years');
+      }
     }
     if (!isResidentIndian) {
-      setErrorMsg('Subscriber must confirm Resident Indian status.');
-      return false;
+      errs.isResidentIndian = true;
+      missing.push('Resident Indian Confirmation');
     }
-    if (!subAddressLine.trim() || !subCity.trim() || !subState.trim() || !PINCODE_REGEX.test(subPincode.trim())) {
-      setErrorMsg('Please enter complete Subscriber Address, City, State and valid 6-digit PIN Code.');
-      return false;
+    if (!subAddressLine.trim()) {
+      errs.subAddressLine = true;
+      missing.push('Residential Address Line');
+    }
+    if (!subCity.trim()) {
+      errs.subCity = true;
+      missing.push('City / District');
+    }
+    if (!subState.trim()) {
+      errs.subState = true;
+      missing.push('State');
+    }
+    if (!PINCODE_REGEX.test(subPincode.trim())) {
+      errs.subPincode = true;
+      missing.push('6-digit PIN Code');
     }
     const cleanAadhaar = subAadhaarNumber.replace(/\D/g, '');
     if (!/^\d{12}$/.test(cleanAadhaar)) {
-      setErrorMsg('Please enter a valid 12-digit Subscriber Aadhaar number.');
-      return false;
+      errs.subAadhaarNumber = true;
+      missing.push('12-digit Aadhaar Number');
     }
-    if (!subAadhaarFront.url || !subAadhaarBack.url) {
-      setErrorMsg('Please upload BOTH Aadhaar Front Side and Back Side for Subscriber.');
-      return false;
+    if (!subAadhaarFront.url) {
+      errs.subAadhaarFront = true;
+      missing.push('Aadhaar Front Side Photo');
+    }
+    if (!subAadhaarBack.url) {
+      errs.subAadhaarBack = true;
+      missing.push('Aadhaar Back Side Photo');
     }
     const cleanPan = subPanNumber.toUpperCase().replace(/\s+/g, '');
     if (!PAN_REGEX.test(cleanPan)) {
-      setErrorMsg('Please enter a valid 10-character Subscriber PAN number (e.g. ABCDE1234F).');
-      return false;
+      errs.subPanNumber = true;
+      missing.push('Valid PAN Number (ABCDE1234F)');
     }
     if (!subPanCard.url) {
-      setErrorMsg('Please upload Subscriber PAN Card document.');
+      errs.subPanCard = true;
+      missing.push('PAN Card Photo');
+    }
+
+    if (missing.length > 0) {
+      setFieldErrors(errs);
+      setMissingFields(missing);
+      setErrorMsg(`Please complete the missing Page 1 field(s): ${missing.join(', ')}.`);
+      scrollAlertIntoView();
       return false;
     }
+
+    setFieldErrors({});
+    setMissingFields([]);
     setErrorMsg('');
     return true;
   };
@@ -793,47 +857,83 @@ export const GullakEnrollModal = ({
 
   const handleCompleteEnrollment = async (e) => {
     e.preventDefault();
-    if (!nomineeName.trim() || !nomineeRelationship.trim() || !nomineePhone.trim()) {
-      setErrorMsg('Nominee full name, relationship and contact number are required.');
-      return;
-    }
-    if (nomineePhone.replace(/\D/g, '').length < 10) {
-      setErrorMsg('Please enter a valid 10-digit Nominee mobile number.');
-      return;
+
+    const errs = {};
+    const missing = [];
+
+    const hasOptionalNomineeData =
+      !skipNomineeForNow &&
+      Boolean(
+        nomineeName.trim() ||
+          nomineePhone.trim() ||
+          nomineeEmail.trim() ||
+          nomAadhaarNumber.replace(/\D/g, '') ||
+          nomPanNumber.trim() ||
+          nomAadhaarFront.url ||
+          nomAadhaarBack.url ||
+          nomPanCard.url
+      );
+
+    // Validate only the optional nominee fields the user actually entered
+    if (hasOptionalNomineeData) {
+      if (nomineePhone.trim() && nomineePhone.replace(/\D/g, '').length < 10) {
+        errs.nomineePhone = true;
+        missing.push('Valid 10-digit Nominee Mobile Number');
+      }
+      const cleanNomAadhaarCheck = nomAadhaarNumber.replace(/\D/g, '');
+      if (cleanNomAadhaarCheck && !/^\d{12}$/.test(cleanNomAadhaarCheck)) {
+        errs.nomAadhaarNumber = true;
+        missing.push('Valid 12-digit Nominee Aadhaar Number');
+      }
+      const cleanNomPanCheck = nomPanNumber.toUpperCase().replace(/\s+/g, '');
+      if (cleanNomPanCheck && !PAN_REGEX.test(cleanNomPanCheck)) {
+        errs.nomPanNumber = true;
+        missing.push('Valid Nominee PAN Number (ABCDE1234F)');
+      }
+      if (!sameAsSubAddress && nomPincode.trim() && !PINCODE_REGEX.test(nomPincode.trim())) {
+        errs.nomPincode = true;
+        missing.push('Valid 6-digit Nominee PIN Code');
+      }
     }
 
-    const effAddrLine = sameAsSubAddress ? subAddressLine.trim() : nomAddressLine.trim();
-    const effCity = sameAsSubAddress ? subCity.trim() : nomCity.trim();
-    const effState = sameAsSubAddress ? subState.trim() : nomState.trim();
-    const effPin = sameAsSubAddress ? subPincode.trim() : nomPincode.trim();
-
-    if (!effAddrLine || !effCity || !effState || !PINCODE_REGEX.test(effPin)) {
-      setErrorMsg('Please fill complete Nominee Address, City, State and 6-digit PIN Code.');
-      return;
-    }
-    const cleanNomAadhaar = nomAadhaarNumber.replace(/\D/g, '');
-    if (!/^\d{12}$/.test(cleanNomAadhaar)) {
-      setErrorMsg('Please enter a valid 12-digit Nominee Aadhaar number.');
-      return;
-    }
-    if (!nomAadhaarFront.url || !nomAadhaarBack.url) {
-      setErrorMsg('Please upload BOTH Aadhaar Front Side and Back Side for Nominee.');
-      return;
-    }
-    const cleanNomPan = nomPanNumber.toUpperCase().replace(/\s+/g, '');
-    if (!PAN_REGEX.test(cleanNomPan)) {
-      setErrorMsg('Please enter a valid 10-character Nominee PAN number (e.g. ABCDE1234F).');
-      return;
-    }
-    if (!nomPanCard.url) {
-      setErrorMsg('Please upload Nominee PAN Card document.');
-      return;
-    }
     if (!acceptedTerms) {
-      setErrorMsg('Please accept the Shagun Gullak 10+1 Terms & Conditions and KYC Verification policy.');
+      errs.acceptedTerms = true;
+      missing.push('Terms & Conditions Confirmation');
+    }
+
+    if (missing.length > 0) {
+      setFieldErrors(errs);
+      setMissingFields(missing);
+      setErrorMsg(`Please complete the required Page 2 item(s): ${missing.join(', ')}.`);
+      scrollAlertIntoView();
       return;
     }
 
+    const effAddrLine = hasOptionalNomineeData
+      ? sameAsSubAddress
+        ? subAddressLine.trim()
+        : nomAddressLine.trim()
+      : '';
+    const effCity = hasOptionalNomineeData
+      ? sameAsSubAddress
+        ? subCity.trim()
+        : nomCity.trim()
+      : '';
+    const effState = hasOptionalNomineeData
+      ? sameAsSubAddress
+        ? subState.trim()
+        : nomState.trim()
+      : '';
+    const effPin = hasOptionalNomineeData
+      ? sameAsSubAddress
+        ? subPincode.trim()
+        : nomPincode.trim()
+      : '';
+    const cleanNomAadhaar = hasOptionalNomineeData ? nomAadhaarNumber.replace(/\D/g, '') : '';
+    const cleanNomPan = hasOptionalNomineeData ? nomPanNumber.toUpperCase().replace(/\s+/g, '') : '';
+
+    setFieldErrors({});
+    setMissingFields([]);
     setErrorMsg('');
     setSubmitting(true);
     try {
@@ -869,28 +969,30 @@ export const GullakEnrollModal = ({
             pincode: subPincode.trim(),
           },
         },
-        nomineeDetails: {
-          name: nomineeName.trim(),
-          relationship: nomineeRelationship.trim(),
-          phone: nomineePhone.trim(),
-          email: nomineeEmail.trim(),
-          dob: nomineeDob || null,
-          sameAsSubscriberAddress: sameAsSubAddress,
-          aadhaarNumber: cleanNomAadhaar,
-          aadhaarFrontUrl: nomAadhaarFront.url,
-          aadhaarFrontPublicId: nomAadhaarFront.publicId,
-          aadhaarBackUrl: nomAadhaarBack.url,
-          aadhaarBackPublicId: nomAadhaarBack.publicId,
-          panNumber: cleanNomPan,
-          panCardUrl: nomPanCard.url,
-          panCardPublicId: nomPanCard.publicId,
-          address: {
-            addressLine: effAddrLine,
-            city: effCity,
-            state: effState,
-            pincode: effPin,
-          },
-        },
+        nomineeDetails: hasOptionalNomineeData
+          ? {
+              name: nomineeName.trim(),
+              relationship: nomineeRelationship.trim() || 'Spouse',
+              phone: nomineePhone.trim(),
+              email: nomineeEmail.trim(),
+              dob: nomineeDob || null,
+              sameAsSubscriberAddress: sameAsSubAddress,
+              aadhaarNumber: cleanNomAadhaar,
+              aadhaarFrontUrl: nomAadhaarFront.url,
+              aadhaarFrontPublicId: nomAadhaarFront.publicId,
+              aadhaarBackUrl: nomAadhaarBack.url,
+              aadhaarBackPublicId: nomAadhaarBack.publicId,
+              panNumber: cleanNomPan,
+              panCardUrl: nomPanCard.url,
+              panCardPublicId: nomPanCard.publicId,
+              address: {
+                addressLine: effAddrLine,
+                city: effCity,
+                state: effState,
+                pincode: effPin,
+              },
+            }
+          : {},
         emailVerificationToken,
       });
 
@@ -910,6 +1012,7 @@ export const GullakEnrollModal = ({
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-5 bg-black/65 backdrop-blur-xs overflow-y-auto">
       <div
+        ref={modalBodyRef}
         role="dialog"
         aria-modal="true"
         className="relative bg-white rounded-3xl max-w-2xl w-full p-5 sm:p-7 shadow-2xl border border-stone-200 space-y-5 my-auto max-h-[92vh] overflow-y-auto"
@@ -923,7 +1026,7 @@ export const GullakEnrollModal = ({
               <h3 className="font-display text-xl font-bold text-stone-900">Start Your Shagun Gullak (10+1)</h3>
               <p className="text-[11px] text-stone-500">
                 {step < 3
-                  ? `Step ${step} of 2 • KYC verifies in 24–48 hrs before 1st installment payment`
+                  ? `Page ${step} of 2 • KYC verifies in 24–48 hrs before 1st installment payment`
                   : 'KYC Application Submitted'}
               </p>
             </div>
@@ -968,12 +1071,22 @@ export const GullakEnrollModal = ({
         )}
 
         {errorMsg && (
-          <div className="p-3 bg-red-50 border border-red-200 rounded-xl text-xs text-red-700 font-medium">
-            {errorMsg}
+          <div ref={alertBoxRef} role="alert" className="p-3.5 bg-red-50 border border-red-300 rounded-xl text-xs text-red-800 space-y-1">
+            <div className="font-bold flex items-center gap-1.5">
+              <AlertCircle size={15} className="text-red-600 shrink-0" />
+              <span>{errorMsg}</span>
+            </div>
+            {missingFields.length > 0 && (
+              <ul className="list-disc pl-5 text-[11px] text-red-700 space-y-0.5">
+                {missingFields.map((f) => (
+                  <li key={f}>{f}</li>
+                ))}
+              </ul>
+            )}
           </div>
         )}
 
-        {/* STEP 1: SUBSCRIBER ADDRESS & REAL KYC DOCUMENTS */}
+        {/* PAGE 1: SUBSCRIBER ADDRESS & REAL KYC DOCUMENTS */}
         {step === 1 && (
           <div className="space-y-4 text-xs">
             {/* Compact Selected Plan Summary Strip */}
@@ -997,7 +1110,7 @@ export const GullakEnrollModal = ({
                   value={fullName}
                   onChange={(e) => setFullName(e.target.value)}
                   placeholder="As per Aadhaar / PAN"
-                  className="w-full px-3 py-2.5 bg-stone-50 border border-stone-200 rounded-xl"
+                  className={`w-full px-3 py-2.5 bg-stone-50 border rounded-xl ${fieldErrors.fullName ? 'border-red-500 ring-1 ring-red-400 bg-red-50/30' : 'border-stone-200'}`}
                 />
               </div>
               <div>
@@ -1009,10 +1122,10 @@ export const GullakEnrollModal = ({
                   value={phone}
                   onChange={(e) => setPhone(e.target.value)}
                   placeholder="10-digit mobile number"
-                  className="w-full px-3 py-2.5 bg-stone-50 border border-stone-200 rounded-xl"
+                  className={`w-full px-3 py-2.5 bg-stone-50 border rounded-xl ${fieldErrors.phone ? 'border-red-500 ring-1 ring-red-400 bg-red-50/30' : 'border-stone-200'}`}
                 />
               </div>
-              <div className="sm:col-span-2 p-3.5 rounded-2xl bg-[#FAF7F2] border border-stone-200 space-y-2.5">
+              <div className={`sm:col-span-2 p-3.5 rounded-2xl bg-[#FAF7F2] border space-y-2.5 ${fieldErrors.email || fieldErrors.emailOtp ? 'border-red-500 ring-1 ring-red-400' : 'border-stone-200'}`}>
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <label className="font-semibold text-stone-800 flex items-center gap-1.5">
                     <Mail size={13} className="text-[#930303]" />
@@ -1087,7 +1200,7 @@ export const GullakEnrollModal = ({
                   type="date"
                   value={dob}
                   onChange={(e) => setDob(e.target.value)}
-                  className="w-full px-3 py-2.5 bg-stone-50 border border-stone-200 rounded-xl"
+                  className={`w-full px-3 py-2.5 bg-stone-50 border rounded-xl ${fieldErrors.dob ? 'border-red-500 ring-1 ring-red-400 bg-red-50/30' : 'border-stone-200'}`}
                 />
               </div>
             </div>
@@ -1097,7 +1210,7 @@ export const GullakEnrollModal = ({
               <span className="font-mono font-bold text-[#930303]">{gullakIdPreview}</span>
             </div>
 
-            <label className="flex items-center gap-2 font-medium text-stone-700 cursor-pointer">
+            <label className={`flex items-center gap-2 font-medium cursor-pointer ${fieldErrors.isResidentIndian ? 'text-red-700' : 'text-stone-700'}`}>
               <input
                 type="checkbox"
                 checked={isResidentIndian}
@@ -1121,7 +1234,7 @@ export const GullakEnrollModal = ({
                     value={subAddressLine}
                     onChange={(e) => setSubAddressLine(e.target.value)}
                     placeholder="Full residential address matching Aadhaar"
-                    className="w-full px-3 py-2 bg-white border border-stone-200 rounded-xl"
+                    className={`w-full px-3 py-2 bg-white border rounded-xl ${fieldErrors.subAddressLine ? 'border-red-500 ring-1 ring-red-400' : 'border-stone-200'}`}
                   />
                 </div>
                 <div>
@@ -1131,7 +1244,7 @@ export const GullakEnrollModal = ({
                     value={subCity}
                     onChange={(e) => setSubCity(e.target.value)}
                     placeholder="e.g. Jaipur"
-                    className="w-full px-3 py-2 bg-white border border-stone-200 rounded-xl"
+                    className={`w-full px-3 py-2 bg-white border rounded-xl ${fieldErrors.subCity ? 'border-red-500 ring-1 ring-red-400' : 'border-stone-200'}`}
                   />
                 </div>
                 <div>
@@ -1139,7 +1252,7 @@ export const GullakEnrollModal = ({
                   <select
                     value={subState}
                     onChange={(e) => setSubState(e.target.value)}
-                    className="w-full px-3 py-2 bg-white border border-stone-200 rounded-xl"
+                    className={`w-full px-3 py-2 bg-white border rounded-xl ${fieldErrors.subState ? 'border-red-500 ring-1 ring-red-400' : 'border-stone-200'}`}
                   >
                     <option value="">Select State / UT</option>
                     {INDIAN_STATES.map((st) => (
@@ -1157,7 +1270,7 @@ export const GullakEnrollModal = ({
                     value={subPincode}
                     onChange={(e) => setSubPincode(e.target.value.replace(/\D/g, ''))}
                     placeholder="e.g. 302001"
-                    className="w-full px-3 py-2 bg-white border border-stone-200 rounded-xl font-mono"
+                    className={`w-full px-3 py-2 bg-white border rounded-xl font-mono ${fieldErrors.subPincode ? 'border-red-500 ring-1 ring-red-400' : 'border-stone-200'}`}
                   />
                 </div>
               </div>
@@ -1179,7 +1292,7 @@ export const GullakEnrollModal = ({
                     value={subAadhaarNumber}
                     onChange={(e) => setSubAadhaarNumber(formatAadhaarInput(e.target.value))}
                     placeholder="1234-5678-9012"
-                    className="w-full px-3 py-2 bg-white border border-stone-200 rounded-xl font-mono"
+                    className={`w-full px-3 py-2 bg-white border rounded-xl font-mono ${fieldErrors.subAadhaarNumber ? 'border-red-500 ring-1 ring-red-400' : 'border-stone-200'}`}
                   />
                 </div>
                 <div>
@@ -1190,7 +1303,7 @@ export const GullakEnrollModal = ({
                     value={subPanNumber}
                     onChange={(e) => setSubPanNumber(e.target.value.toUpperCase())}
                     placeholder="ABCDE1234F"
-                    className="w-full px-3 py-2 bg-white border border-stone-200 rounded-xl font-mono uppercase"
+                    className={`w-full px-3 py-2 bg-white border rounded-xl font-mono uppercase ${fieldErrors.subPanNumber ? 'border-red-500 ring-1 ring-red-400' : 'border-stone-200'}`}
                   />
                 </div>
               </div>
@@ -1201,6 +1314,7 @@ export const GullakEnrollModal = ({
                   uploading={uploadingField === 'sub_aadhaar_front'}
                   onUpload={(e) => handleUploadKycDoc('sub_aadhaar_front', e, setSubAadhaarFront)}
                   onPreview={setPreviewDoc}
+                  hasError={Boolean(fieldErrors.subAadhaarFront)}
                 />
                 <DocUploadTile
                   label="Aadhaar Back Side"
@@ -1208,6 +1322,7 @@ export const GullakEnrollModal = ({
                   uploading={uploadingField === 'sub_aadhaar_back'}
                   onUpload={(e) => handleUploadKycDoc('sub_aadhaar_back', e, setSubAadhaarBack)}
                   onPreview={setPreviewDoc}
+                  hasError={Boolean(fieldErrors.subAadhaarBack)}
                 />
                 <DocUploadTile
                   label="PAN Card Photo"
@@ -1215,9 +1330,16 @@ export const GullakEnrollModal = ({
                   uploading={uploadingField === 'sub_pan'}
                   onUpload={(e) => handleUploadKycDoc('sub_pan', e, setSubPanCard)}
                   onPreview={setPreviewDoc}
+                  hasError={Boolean(fieldErrors.subPanCard)}
                 />
               </div>
             </div>
+
+            {missingFields.length > 0 && errorMsg && (
+              <div className="p-3 bg-red-50 border border-red-200 rounded-xl text-[11px] text-red-800 font-semibold">
+                ⚠️ Missing on Page 1: {missingFields.join(', ')}
+              </div>
+            )}
 
             <div className="flex justify-between pt-2">
               <button
@@ -1232,60 +1354,75 @@ export const GullakEnrollModal = ({
                 onClick={() => {
                   if (validateSubscriberStep()) {
                     setStep(2);
-                    saveDraftNow({ currentStep: 2, eventAction: 'Proceeded to Step 2 (Nominee KYC)' });
+                    saveDraftNow({ currentStep: 2, eventAction: 'Proceeded to Page 2 (Nominee Optional)' });
                   }
                 }}
                 className="px-6 py-2.5 bg-[#930303] hover:bg-[#7A0303] text-white rounded-xl font-bold flex items-center gap-1.5 cursor-pointer"
               >
-                <span>Next: Nominee KYC &amp; Address</span>
+                <span>Next: Page 2 (Nominee Optional)</span>
                 <ArrowRight size={14} />
               </button>
             </div>
           </div>
         )}
 
-        {/* STEP 2: NOMINEE DETAILS, ADDRESS, KYC DOCUMENTS & SUBMIT FOR 24-48H VERIFICATION */}
+        {/* PAGE 2: NOMINEE DETAILS (OPTIONAL NOW — REQUIRED LATER) & SUBMIT */}
         {step === 2 && (
           <form onSubmit={handleCompleteEnrollment} className="space-y-4 text-xs">
-            <div className="grid sm:grid-cols-2 gap-3">
-              <div>
-                <label className="block font-semibold text-stone-700 mb-1">Nominee Full Name *</label>
+            <div className="p-3.5 rounded-2xl bg-amber-50 border border-amber-200 flex flex-wrap items-center justify-between gap-2">
+              <div className="text-[11px] text-amber-950">
+                <strong className="text-[#930303]">Nominee is Optional Right Now:</strong> You can fill Nominee details below or skip for now. Nominee details &amp; KYC are <strong>required later before maturity / redemption</strong> (add anytime in My Account).
+              </div>
+              <label className="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-white border border-amber-300 font-bold text-[#930303] cursor-pointer text-[11px] shrink-0">
                 <input
-                  type="text"
-                  required
-                  value={nomineeName}
-                  onChange={(e) => setNomineeName(e.target.value)}
-                  placeholder="As per Nominee Aadhaar / PAN"
-                  className="w-full px-3 py-2.5 bg-stone-50 border border-stone-200 rounded-xl"
+                  type="checkbox"
+                  checked={skipNomineeForNow}
+                  onChange={(e) => setSkipNomineeForNow(e.target.checked)}
+                  className="accent-[#930303] w-4 h-4"
                 />
-              </div>
-              <div>
-                <label className="block font-semibold text-stone-700 mb-1">Relationship with Subscriber *</label>
-                <select
-                  value={nomineeRelationship}
-                  onChange={(e) => setNomineeRelationship(e.target.value)}
-                  className="w-full px-3 py-2.5 bg-stone-50 border border-stone-200 rounded-xl"
-                >
-                  <option value="Spouse">Spouse</option>
-                  <option value="Mother">Mother</option>
-                  <option value="Father">Father</option>
-                  <option value="Son">Son</option>
-                  <option value="Daughter">Daughter</option>
-                  <option value="Sibling">Sibling</option>
-                  <option value="Other Legal Heir">Other Legal Heir</option>
-                </select>
-              </div>
-              <div>
-                <label className="block font-semibold text-stone-700 mb-1">Nominee Contact Number *</label>
-                <input
-                  type="tel"
-                  required
-                  value={nomineePhone}
-                  onChange={(e) => setNomineePhone(e.target.value)}
-                  placeholder="10-digit mobile number"
-                  className="w-full px-3 py-2.5 bg-stone-50 border border-stone-200 rounded-xl"
-                />
-              </div>
+                <span>Skip Nominee for Now (Add Later)</span>
+              </label>
+            </div>
+
+            {!skipNomineeForNow && (
+              <>
+                <div className="grid sm:grid-cols-2 gap-3">
+                  <div>
+                    <label className="block font-semibold text-stone-700 mb-1">Nominee Full Name <span className="text-stone-400 font-normal">(Optional)</span></label>
+                    <input
+                      type="text"
+                      value={nomineeName}
+                      onChange={(e) => setNomineeName(e.target.value)}
+                      placeholder="As per Nominee Aadhaar / PAN"
+                      className="w-full px-3 py-2.5 bg-stone-50 border border-stone-200 rounded-xl"
+                    />
+                  </div>
+                  <div>
+                    <label className="block font-semibold text-stone-700 mb-1">Relationship with Subscriber <span className="text-stone-400 font-normal">(Optional)</span></label>
+                    <select
+                      value={nomineeRelationship}
+                      onChange={(e) => setNomineeRelationship(e.target.value)}
+                      className="w-full px-3 py-2.5 bg-stone-50 border border-stone-200 rounded-xl"
+                    >
+                      <option value="Spouse">Spouse</option>
+                      <option value="Mother">Mother</option>
+                      <option value="Father">Father</option>
+                      <option value="Son">Son</option>
+                      <option value="Daughter">Daughter</option>
+                      <option value="Sibling">Sibling</option>
+                      <option value="Other Legal Heir">Other Legal Heir</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label className="block font-semibold text-stone-700 mb-1">Nominee Contact Number <span className="text-stone-400 font-normal">(Optional)</span></label>
+                    <input
+                      type="tel"
+                      value={nomineePhone}
+                      onChange={(e) => setNomineePhone(e.target.value)}
+                      placeholder="10-digit mobile number"
+                      className={`w-full px-3 py-2.5 bg-stone-50 border rounded-xl ${fieldErrors.nomineePhone ? 'border-red-500 ring-1 ring-red-400' : 'border-stone-200'}`}
+                    />
+                  </div>
               <div>
                 <label className="block font-semibold text-stone-700 mb-1">Nominee Date of Birth (Optional)</label>
                 <input
@@ -1312,7 +1449,7 @@ export const GullakEnrollModal = ({
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <p className="font-bold text-stone-900 flex items-center gap-1.5">
                   <MapPin size={14} className="text-[#930303]" />
-                  Nominee Address *
+                  Nominee Address (Optional now)
                 </p>
                 <label className="flex items-center gap-1.5 text-[11px] font-semibold text-[#930303] cursor-pointer">
                   <input
@@ -1332,7 +1469,7 @@ export const GullakEnrollModal = ({
               ) : (
                 <div className="grid sm:grid-cols-2 gap-3">
                   <div className="sm:col-span-2">
-                    <label className="block text-[11px] font-semibold text-stone-600 mb-1">Nominee Address Line *</label>
+                    <label className="block text-[11px] font-semibold text-stone-600 mb-1">Nominee Address Line</label>
                     <input
                       type="text"
                       value={nomAddressLine}
@@ -1342,7 +1479,7 @@ export const GullakEnrollModal = ({
                     />
                   </div>
                   <div>
-                    <label className="block text-[11px] font-semibold text-stone-600 mb-1">City / District *</label>
+                    <label className="block text-[11px] font-semibold text-stone-600 mb-1">City / District</label>
                     <input
                       type="text"
                       value={nomCity}
@@ -1351,7 +1488,7 @@ export const GullakEnrollModal = ({
                     />
                   </div>
                   <div>
-                    <label className="block text-[11px] font-semibold text-stone-600 mb-1">State *</label>
+                    <label className="block text-[11px] font-semibold text-stone-600 mb-1">State</label>
                     <select
                       value={nomState}
                       onChange={(e) => setNomState(e.target.value)}
@@ -1366,13 +1503,13 @@ export const GullakEnrollModal = ({
                     </select>
                   </div>
                   <div>
-                    <label className="block text-[11px] font-semibold text-stone-600 mb-1">PIN Code (6 Digits) *</label>
+                    <label className="block text-[11px] font-semibold text-stone-600 mb-1">PIN Code (6 Digits)</label>
                     <input
                       type="text"
                       maxLength={6}
                       value={nomPincode}
                       onChange={(e) => setNomPincode(e.target.value.replace(/\D/g, ''))}
-                      className="w-full px-3 py-2 bg-white border border-stone-200 rounded-xl font-mono"
+                      className={`w-full px-3 py-2 bg-white border rounded-xl font-mono ${fieldErrors.nomPincode ? 'border-red-500 ring-1 ring-red-400' : 'border-stone-200'}`}
                     />
                   </div>
                 </div>
@@ -1382,12 +1519,12 @@ export const GullakEnrollModal = ({
             {/* Nominee Real KYC Documents */}
             <div className="p-4 rounded-2xl bg-[#FAF7F2] border border-stone-200 space-y-3">
               <div>
-                <p className="font-bold text-stone-900">Nominee Real KYC Documents (Mandatory) *</p>
-                <p className="text-[11px] text-stone-500">Same compliance protection for your registered Nominee.</p>
+                <p className="font-bold text-stone-900">Nominee KYC Documents (Optional now — required before redemption)</p>
+                <p className="text-[11px] text-stone-500">Upload now or complete later anytime from My Account → Shagun Gullak.</p>
               </div>
               <div className="grid sm:grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-[11px] font-semibold text-stone-600 mb-1">Nominee Aadhaar Number (12 Digits) *</label>
+                  <label className="block text-[11px] font-semibold text-stone-600 mb-1">Nominee Aadhaar Number (12 Digits)</label>
                   <input
                     type="text"
                     inputMode="numeric"
@@ -1395,18 +1532,18 @@ export const GullakEnrollModal = ({
                     value={nomAadhaarNumber}
                     onChange={(e) => setNomAadhaarNumber(formatAadhaarInput(e.target.value))}
                     placeholder="1234-5678-9012"
-                    className="w-full px-3 py-2 bg-white border border-stone-200 rounded-xl font-mono"
+                    className={`w-full px-3 py-2 bg-white border rounded-xl font-mono ${fieldErrors.nomAadhaarNumber ? 'border-red-500 ring-1 ring-red-400' : 'border-stone-200'}`}
                   />
                 </div>
                 <div>
-                  <label className="block text-[11px] font-semibold text-stone-600 mb-1">Nominee PAN Number *</label>
+                  <label className="block text-[11px] font-semibold text-stone-600 mb-1">Nominee PAN Number</label>
                   <input
                     type="text"
                     maxLength={10}
                     value={nomPanNumber}
                     onChange={(e) => setNomPanNumber(e.target.value.toUpperCase())}
                     placeholder="ABCDE1234F"
-                    className="w-full px-3 py-2 bg-white border border-stone-200 rounded-xl font-mono uppercase"
+                    className={`w-full px-3 py-2 bg-white border rounded-xl font-mono uppercase ${fieldErrors.nomPanNumber ? 'border-red-500 ring-1 ring-red-400' : 'border-stone-200'}`}
                   />
                 </div>
               </div>
@@ -1417,6 +1554,7 @@ export const GullakEnrollModal = ({
                   uploading={uploadingField === 'nom_aadhaar_front'}
                   onUpload={(e) => handleUploadKycDoc('nom_aadhaar_front', e, setNomAadhaarFront)}
                   onPreview={setPreviewDoc}
+                  required={false}
                 />
                 <DocUploadTile
                   label="Nominee Aadhaar Back"
@@ -1424,6 +1562,7 @@ export const GullakEnrollModal = ({
                   uploading={uploadingField === 'nom_aadhaar_back'}
                   onUpload={(e) => handleUploadKycDoc('nom_aadhaar_back', e, setNomAadhaarBack)}
                   onPreview={setPreviewDoc}
+                  required={false}
                 />
                 <DocUploadTile
                   label="Nominee PAN Card"
@@ -1431,18 +1570,21 @@ export const GullakEnrollModal = ({
                   uploading={uploadingField === 'nom_pan'}
                   onUpload={(e) => handleUploadKycDoc('nom_pan', e, setNomPanCard)}
                   onPreview={setPreviewDoc}
+                  required={false}
                 />
               </div>
             </div>
+              </>
+            )}
 
             <div className="p-3.5 rounded-xl bg-[#FAF0ED] border border-[#930303]/20 text-[11px] text-stone-700 flex items-start gap-2">
               <Lock size={15} className="text-[#930303] shrink-0 mt-0.5" />
               <span>
-                <strong>24–48 Hour Verification &amp; Payment Flow:</strong> No payment is collected right now. After we verify your Subscriber &amp; Nominee KYC documents (within 24–48 hours), you will receive an approval email to pay your <strong>1st installment ({formatINR(monthlyAmount)})</strong>.
+                <strong>24–48 Hour Verification &amp; Payment Flow:</strong> No payment is collected right now. After we verify your Subscriber KYC documents (within 24–48 hours), you will receive an approval email to pay your <strong>1st installment ({formatINR(monthlyAmount)})</strong>.
               </span>
             </div>
 
-            <label className="flex items-start gap-2 text-[11px] text-stone-700 cursor-pointer">
+            <label className={`flex items-start gap-2 text-[11px] cursor-pointer ${fieldErrors.acceptedTerms ? 'text-red-700 font-semibold' : 'text-stone-700'}`}>
               <input
                 type="checkbox"
                 checked={acceptedTerms}
@@ -1454,16 +1596,25 @@ export const GullakEnrollModal = ({
               </span>
             </label>
 
+            {missingFields.length > 0 && errorMsg && (
+              <div className="p-3 bg-red-50 border border-red-200 rounded-xl text-[11px] text-red-800 font-semibold">
+                ⚠️ Missing / Invalid on Page 2: {missingFields.join(', ')}
+              </div>
+            )}
+
             <div className="flex justify-between pt-2">
               <button
                 type="button"
                 onClick={() => {
+                  setFieldErrors({});
+                  setMissingFields([]);
+                  setErrorMsg('');
                   setStep(1);
-                  saveDraftNow({ currentStep: 1, eventAction: 'Stepped Back (Step 2 → Step 1)' });
+                  saveDraftNow({ currentStep: 1, eventAction: 'Went Back (Page 2 → Page 1)' });
                 }}
                 className="px-4 py-2 border border-stone-200 rounded-xl font-semibold text-stone-700 flex items-center gap-1 cursor-pointer"
               >
-                <ArrowLeft size={14} /> Back
+                <ArrowLeft size={14} /> Back to Page 1
               </button>
               <button
                 type="submit"

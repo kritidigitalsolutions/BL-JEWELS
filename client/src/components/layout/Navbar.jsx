@@ -690,7 +690,7 @@ export const Navbar = () => {
                         gullakAlerts.map((al, i) => (
                           <Link
                             key={i}
-                            to={al.type === 'kyc_pending' ? '/account?tab=gullak' : `/shagun-gullak?pay=${encodeURIComponent(al.gullakId)}`}
+                            to={['kyc_pending', 'kyc_under_review', 'nominee_pending'].includes(al.type) ? '/account?tab=gullak' : `/shagun-gullak?pay=${encodeURIComponent(al.gullakId)}`}
                             onClick={() => setBellOpen(false)}
                             className="block px-4 py-3 hover:bg-stone-50 transition-colors"
                           >

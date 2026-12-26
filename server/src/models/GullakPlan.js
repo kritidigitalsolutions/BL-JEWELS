@@ -182,9 +182,9 @@ const gullakPlanSchema = new mongoose.Schema(
       kycRejectionReason: { type: String, default: '', trim: true },
     },
     nomineeDetails: {
-      name: { type: String, required: true, trim: true },
-      relationship: { type: String, required: true, trim: true },
-      phone: { type: String, required: true, trim: true },
+      name: { type: String, default: '', trim: true },
+      relationship: { type: String, default: '', trim: true },
+      phone: { type: String, default: '', trim: true },
       email: { type: String, default: '', trim: true, lowercase: true },
       dob: { type: Date, default: null },
       idNumber: { type: String, default: '', trim: true },

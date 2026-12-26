@@ -87,42 +87,42 @@ const computeDraftStoppedStage = (draft = {}) => {
         (nomAddr.addressLine && nomAddr.city && nomAddr.state && nomAddr.pincode)
     );
     if (nomDocsCount === 3 && nom.name && nom.phone && draft.acceptedTerms) {
-      return { stage: 'Step 2: Ready to Submit KYC', dropOffPoint: 'step2_ready' };
+      return { stage: 'Page 2: Ready to Submit KYC', dropOffPoint: 'step2_ready' };
     }
     if (nomDocsCount > 0) {
-      return { stage: `Step 2: Nominee Docs (${nomDocsCount}/3 uploaded)`, dropOffPoint: 'step2_nominee_kyc' };
+      return { stage: `Page 2: Nominee Docs (${nomDocsCount}/3 uploaded)`, dropOffPoint: 'step2_nominee_kyc' };
     }
     if (nom.name && nom.phone && nomAddrFilled) {
-      return { stage: 'Step 2: Nominee Address Filled • KYC Docs Pending', dropOffPoint: 'step2_nominee_kyc' };
+      return { stage: 'Page 2: Nominee Info Filled • Ready / Docs Optional', dropOffPoint: 'step2_nominee_kyc' };
     }
     if (nom.name || nom.phone) {
-      return { stage: 'Step 2: Nominee Info Started', dropOffPoint: 'step2_nominee_info' };
+      return { stage: 'Page 2: Nominee Info Started', dropOffPoint: 'step2_nominee_info' };
     }
-    return { stage: 'Step 2: Reached Nominee Step (Pending)', dropOffPoint: 'step2_nominee_info' };
+    return { stage: 'Page 2: Reached Page 2 (Pending Submit)', dropOffPoint: 'step2_nominee_info' };
   }
 
   const subDocsCount = [sub.aadhaarFrontUrl, sub.aadhaarBackUrl, sub.panCardUrl].filter(Boolean).length;
   const subAddr = sub.address || {};
   const subAddrFilled = Boolean(subAddr.addressLine && subAddr.city && subAddr.state && subAddr.pincode);
   if (subDocsCount === 3 && subAddrFilled && draft.emailVerified) {
-    return { stage: 'Step 1: Subscriber KYC Ready • Next Step Pending', dropOffPoint: 'step1_kyc_docs' };
+    return { stage: 'Page 1: Subscriber KYC Ready • Next Page Pending', dropOffPoint: 'step1_kyc_docs' };
   }
   if (subDocsCount > 0) {
-    return { stage: `Step 1: Subscriber Docs (${subDocsCount}/3 uploaded)`, dropOffPoint: 'step1_kyc_docs' };
+    return { stage: `Page 1: Subscriber Docs (${subDocsCount}/3 uploaded)`, dropOffPoint: 'step1_kyc_docs' };
   }
   if (subAddrFilled) {
-    return { stage: 'Step 1: Residential Address Filled • KYC Docs Pending', dropOffPoint: 'step1_address' };
+    return { stage: 'Page 1: Residential Address Filled • KYC Docs Pending', dropOffPoint: 'step1_address' };
   }
   if (draft.emailVerified) {
-    return { stage: 'Step 1: Email Verified • Address & KYC Pending', dropOffPoint: 'step1_address' };
+    return { stage: 'Page 1: Email Verified • Address & KYC Pending', dropOffPoint: 'step1_address' };
   }
   if (sub.email) {
-    return { stage: 'Step 1: Email OTP Pending', dropOffPoint: 'step1_email_otp' };
+    return { stage: 'Page 1: Email OTP Pending', dropOffPoint: 'step1_email_otp' };
   }
   if (sub.fullName) {
-    return { stage: 'Step 1: Basic Info Entered', dropOffPoint: 'step1_mobile' };
+    return { stage: 'Page 1: Basic Info Entered', dropOffPoint: 'step1_mobile' };
   }
-  return { stage: 'Step 1: Started with Mobile Number', dropOffPoint: 'step1_mobile' };
+  return { stage: 'Page 1: Started with Mobile Number', dropOffPoint: 'step1_mobile' };
 };
 
 const getMemoryDrafts = () => {
@@ -905,6 +905,7 @@ export const upsertGullakEnrollDraft = async (req, res) => {
     const explicitAction = String(body.eventAction || '').trim();
     const isSteppingBack =
       explicitAction.toLowerCase().includes('stepped back') ||
+      explicitAction.toLowerCase().includes('went back') ||
       (Number(existing?.currentStep || 1) === 2 && currentStep === 1);
     const stepBackCount = Number(existing?.stepBackCount || 0) + (isSteppingBack ? 1 : 0);
     const dropOffPoint =
@@ -1094,23 +1095,25 @@ export const enrollGullakPlan = async (req, res) => {
       return res.status(400).json({ success: false, message: 'Please fill Subscriber full Address, City, State and 6-digit PIN Code.' });
     }
 
-    // Nominee Full Details + Real KYC & Address validation
+    // Nominee Details + KYC are OPTIONAL at signup (required later before redemption)
     const nomName = String(nomineeDetails?.name || '').trim();
-    const nomRel = String(nomineeDetails?.relationship || '').trim();
+    const nomRel = nomName ? String(nomineeDetails?.relationship || 'Spouse').trim() : '';
     const nomPhone = String(nomineeDetails?.phone || '').trim();
     const nomEmail = String(nomineeDetails?.email || '').trim().toLowerCase();
-    if (!nomName || !nomRel || !nomPhone) {
-      return res.status(400).json({ success: false, message: 'Nominee full name, relationship and contact number are required.' });
-    }
 
-    const nomAadhaar = normalizeAadhaar(nomineeDetails.aadhaarNumber || nomineeDetails.idNumber);
-    const nomPan = normalizePan(nomineeDetails.panNumber);
-    const nomAadhaarFrontUrl = String(nomineeDetails.aadhaarFrontUrl || '').trim();
-    const nomAadhaarBackUrl = String(nomineeDetails.aadhaarBackUrl || '').trim();
-    const nomPanCardUrl = String(nomineeDetails.panCardUrl || '').trim();
-    const sameAsSubAddr = Boolean(nomineeDetails.sameAsSubscriberAddress);
-    const rawNomAddr = nomineeDetails.address || {};
-    const nomAddr = sameAsSubAddr
+    const nomAadhaar = normalizeAadhaar(nomineeDetails?.aadhaarNumber || nomineeDetails?.idNumber);
+    const nomPan = normalizePan(nomineeDetails?.panNumber);
+    const nomAadhaarFrontUrl = String(nomineeDetails?.aadhaarFrontUrl || '').trim();
+    const nomAadhaarBackUrl = String(nomineeDetails?.aadhaarBackUrl || '').trim();
+    const nomPanCardUrl = String(nomineeDetails?.panCardUrl || '').trim();
+    const hasAnyNomineeInput = Boolean(
+      nomName || nomPhone || nomEmail || nomAadhaar || nomPan || nomAadhaarFrontUrl || nomAadhaarBackUrl || nomPanCardUrl
+    );
+    const sameAsSubAddr = Boolean(nomineeDetails?.sameAsSubscriberAddress);
+    const rawNomAddr = nomineeDetails?.address || {};
+    const nomAddr = !hasAnyNomineeInput
+      ? { addressLine: '', city: '', state: '', pincode: '' }
+      : sameAsSubAddr
       ? {
           addressLine: subAddressLine,
           city: subCity,
@@ -1124,20 +1127,18 @@ export const enrollGullakPlan = async (req, res) => {
           pincode: normalizePincode(rawNomAddr.pincode),
         };
 
-    if (!/^\d{12}$/.test(nomAadhaar)) {
-      return res.status(400).json({ success: false, message: 'Please enter a valid 12-digit Nominee Aadhaar number.' });
+    // Validate format only for optional nominee fields the user actually filled
+    if (nomPhone && nomPhone.replace(/\D/g, '').length < 10) {
+      return res.status(400).json({ success: false, message: 'Please enter a valid 10-digit Nominee mobile number (or leave empty to add later).' });
     }
-    if (!nomAadhaarFrontUrl || !nomAadhaarBackUrl) {
-      return res.status(400).json({ success: false, message: 'Please upload both Aadhaar Front Side and Back Side for Nominee.' });
+    if (nomAadhaar && !/^\d{12}$/.test(nomAadhaar)) {
+      return res.status(400).json({ success: false, message: 'Please enter a valid 12-digit Nominee Aadhaar number (or leave empty to add later).' });
     }
-    if (!PAN_REGEX.test(nomPan)) {
+    if (nomPan && !PAN_REGEX.test(nomPan)) {
       return res.status(400).json({ success: false, message: 'Please enter a valid 10-character Nominee PAN number (e.g. ABCDE1234F).' });
     }
-    if (!nomPanCardUrl) {
-      return res.status(400).json({ success: false, message: 'Please upload Nominee PAN Card document.' });
-    }
-    if (!nomAddr.addressLine || !nomAddr.city || !nomAddr.state || !PINCODE_REGEX.test(nomAddr.pincode)) {
-      return res.status(400).json({ success: false, message: 'Please fill Nominee full Address, City, State and 6-digit PIN Code.' });
+    if (hasAnyNomineeInput && !sameAsSubAddr && nomAddr.pincode && !PINCODE_REGEX.test(nomAddr.pincode)) {
+      return res.status(400).json({ success: false, message: 'Please enter a valid 6-digit Nominee PIN Code.' });
     }
 
     const gullakId = await generateUniqueGullakId(fullName, phone);
@@ -1409,6 +1410,20 @@ export const getMyGullakPlans = async (req, res) => {
           });
         }
       }
+      if (
+        ['pending_kyc_verification', 'awaiting_first_payment', 'active'].includes(plan.status) &&
+        (!plan.nomineeDetails?.name ||
+          !plan.nomineeDetails?.phone ||
+          !plan.nomineeDetails?.aadhaarFrontUrl ||
+          !plan.nomineeDetails?.panCardUrl)
+      ) {
+        alerts.push({
+          type: 'nominee_pending',
+          gullakId: plan.gullakId,
+          planId: plan._id,
+          message: `${plan.gullakId}: Nominee details & KYC are still pending (optional at signup, required before redemption).`,
+        });
+      }
     }
 
     // Preserve Admin-deleted Gullak plan records in User Dashboard for 60 days (so history, receipts & EMI credit stay visible)
@@ -1543,6 +1558,105 @@ export const submitGullakKyc = async (req, res) => {
 };
 
 /**
+ * POST /api/v1/gullak/my/:id/nominee
+ * Allows customer to add/complete Nominee details & Nominee KYC later (required before redemption).
+ */
+export const submitGullakNominee = async (req, res) => {
+  try {
+    if (!getDbStatus()) {
+      return res.status(503).json({ success: false, message: 'Database unavailable.' });
+    }
+    const plan = await GullakPlan.findOne({ _id: req.params.id, user: req.user._id });
+    if (!plan) return res.status(404).json({ success: false, message: 'Shagun Gullak plan not found.' });
+
+    const nomAlreadyComplete = Boolean(
+      plan.nomineeDetails?.name &&
+        plan.nomineeDetails?.phone &&
+        plan.nomineeDetails?.aadhaarFrontUrl &&
+        plan.nomineeDetails?.aadhaarBackUrl &&
+        plan.nomineeDetails?.panCardUrl
+    );
+    if (nomAlreadyComplete) {
+      return res.status(400).json({ success: false, message: 'Nominee details & KYC are already completed and locked.' });
+    }
+
+    const body = req.body || {};
+    const nomName = String(body.name || '').trim();
+    const nomRel = String(body.relationship || 'Spouse').trim();
+    const nomPhone = String(body.phone || '').trim();
+    const nomEmail = String(body.email || '').trim().toLowerCase();
+    const nomAadhaar = normalizeAadhaar(body.aadhaarNumber || body.idNumber);
+    const nomPan = normalizePan(body.panNumber);
+    const nomAadhaarFrontUrl = String(body.aadhaarFrontUrl || '').trim();
+    const nomAadhaarBackUrl = String(body.aadhaarBackUrl || '').trim();
+    const nomPanCardUrl = String(body.panCardUrl || '').trim();
+    const sameAsSubAddr = Boolean(body.sameAsSubscriberAddress);
+    const rawAddr = body.address || {};
+    const subAddr = plan.subscriberDetails?.address || {};
+    const nomAddr = sameAsSubAddr
+      ? {
+          addressLine: subAddr.addressLine || '',
+          city: subAddr.city || '',
+          state: subAddr.state || '',
+          pincode: subAddr.pincode || '',
+        }
+      : {
+          addressLine: String(rawAddr.addressLine || '').trim(),
+          city: String(rawAddr.city || '').trim(),
+          state: String(rawAddr.state || '').trim(),
+          pincode: normalizePincode(rawAddr.pincode),
+        };
+
+    if (!nomName || !nomRel || nomPhone.replace(/\D/g, '').length < 10) {
+      return res.status(400).json({ success: false, message: 'Nominee full name, relationship and valid 10-digit mobile number are required.' });
+    }
+    if (!/^\d{12}$/.test(nomAadhaar)) {
+      return res.status(400).json({ success: false, message: 'Please enter a valid 12-digit Nominee Aadhaar number.' });
+    }
+    if (!nomAadhaarFrontUrl || !nomAadhaarBackUrl) {
+      return res.status(400).json({ success: false, message: 'Please upload both Nominee Aadhaar Front & Back documents.' });
+    }
+    if (!PAN_REGEX.test(nomPan) || !nomPanCardUrl) {
+      return res.status(400).json({ success: false, message: 'Please provide valid Nominee PAN number and PAN Card upload.' });
+    }
+    if (!nomAddr.addressLine || !nomAddr.city || !nomAddr.state || !PINCODE_REGEX.test(nomAddr.pincode)) {
+      return res.status(400).json({ success: false, message: 'Please fill complete Nominee residential address with 6-digit PIN Code.' });
+    }
+
+    plan.nomineeDetails = {
+      name: nomName,
+      relationship: nomRel,
+      phone: nomPhone,
+      email: nomEmail,
+      dob: body.dob ? new Date(body.dob) : null,
+      idNumber: nomAadhaar,
+      aadhaarNumber: nomAadhaar,
+      aadhaarFrontUrl: nomAadhaarFrontUrl,
+      aadhaarFrontPublicId: String(body.aadhaarFrontPublicId || '').trim(),
+      aadhaarBackUrl: nomAadhaarBackUrl,
+      aadhaarBackPublicId: String(body.aadhaarBackPublicId || '').trim(),
+      panNumber: nomPan,
+      panCardUrl: nomPanCardUrl,
+      panCardPublicId: String(body.panCardPublicId || '').trim(),
+      sameAsSubscriberAddress: sameAsSubAddr,
+      address: nomAddr,
+    };
+    plan.adminViewed = false;
+    plan.auditTrail.push({
+      action: 'NOMINEE_DETAILS_COMPLETED',
+      note: `Subscriber completed Nominee details & KYC (${nomName} • ${nomRel}).`,
+      actorRole: 'customer',
+      actorName: req.user.name || 'Customer',
+    });
+
+    await plan.save();
+    return res.json({ success: true, message: 'Nominee details & KYC saved successfully!', plan });
+  } catch (error) {
+    return res.status(500).json({ success: false, message: error.message });
+  }
+};
+
+/**
  * POST /api/v1/gullak/my/:id/redeem-early
  * Early redemption allowed from 6th month (5+ installments paid).
  */
@@ -1560,6 +1674,16 @@ export const redeemEarlyGullak = async (req, res) => {
       const plan = session ? await planQuery.session(session) : await planQuery;
       if (!plan) throw new Error('Shagun Gullak plan not found.');
       if (plan.status !== 'active') throw new Error('Only active plans can be redeemed.');
+
+      if (
+        !plan.nomineeDetails?.name ||
+        !plan.nomineeDetails?.phone ||
+        !plan.nomineeDetails?.aadhaarFrontUrl ||
+        !plan.nomineeDetails?.aadhaarBackUrl ||
+        !plan.nomineeDetails?.panCardUrl
+      ) {
+        throw new Error('Nominee details & Nominee KYC (Aadhaar + PAN) are mandatory before redeeming your Shagun Gullak. Please complete Nominee details below first.');
+      }
 
       const ledger = recalculateGullakLedger(plan, config);
       if (ledger.paidCount < 5) {

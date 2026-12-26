@@ -1008,7 +1008,7 @@ export const sendGullakKycSubmittedEmail = async ({
     const safeId = escapeHtml(gullakId || '');
     const formattedAmt = `₹${Number(monthlyAmount || 0).toLocaleString('en-IN')}`;
     const formattedBonus = `₹${Number(monthlyAmount || 0).toLocaleString('en-IN')}`;
-    const safeNominee = escapeHtml(nomineeName || 'Registered Nominee');
+    const safeNominee = escapeHtml(nomineeName || 'Pending (Add later in My Account)');
     const safeRel = escapeHtml(nomineeRelationship || '');
 
     await transporter.sendMail({
@@ -1119,7 +1119,7 @@ export const sendGullakKycApprovedEmail = async ({
     const safeId = escapeHtml(gullakId || '');
     const formattedAmt = `₹${Number(monthlyAmount || 0).toLocaleString('en-IN')}`;
     const totalWorth = `₹${Number((monthlyAmount || 0) * (tenureMonths + 1)).toLocaleString('en-IN')}`;
-    const safeNominee = escapeHtml(nomineeName || 'Registered Nominee');
+    const safeNominee = escapeHtml(nomineeName || 'Pending (Add later in My Account)');
     const safeRel = escapeHtml(nomineeRelationship || '');
 
     await transporter.sendMail({

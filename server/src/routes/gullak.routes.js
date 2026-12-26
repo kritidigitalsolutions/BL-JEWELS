@@ -13,6 +13,7 @@ import {
   enrollGullakPlan,
   getMyGullakPlans,
   submitGullakKyc,
+  submitGullakNominee,
   redeemEarlyGullak,
   cancelMyGullakPlan,
   getAdminGullakOverview,
@@ -71,6 +72,7 @@ router.post('/enroll/init-payment', optionalAuth, initEnrollmentPayment);
 router.post('/enroll', optionalAuth, enrollGullakPlan);
 router.get('/my', protect, getMyGullakPlans);
 router.post('/my/:id/kyc', protect, submitGullakKyc);
+router.post('/my/:id/nominee', protect, submitGullakNominee);
 router.post('/my/:id/redeem-early', protect, redeemEarlyGullak);
 router.post('/my/:id/cancel', protect, cancelMyGullakPlan);
 

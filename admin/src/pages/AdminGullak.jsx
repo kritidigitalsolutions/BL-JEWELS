@@ -707,7 +707,9 @@ export const AdminGullak = () => {
       'Monthly Plan (INR)',
       'Current Step',
       'Max Step Reached',
-      'Stepped Back Count',
+      'Current Page',
+      'Max Page Reached',
+      'Went Back Count',
       'Drop-Off Stage',
       'Last User Action',
       'City',
@@ -724,8 +726,8 @@ export const AdminGullak = () => {
         sub.email || '',
         d.emailVerified ? 'Yes' : 'No',
         d.monthlyAmount || 5000,
-        `Step ${d.currentStep || 1}`,
-        `Step ${d.maxStepReached || d.currentStep || 1}`,
+        `Page ${d.currentStep || 1}`,
+        `Page ${d.maxStepReached || d.currentStep || 1}`,
         d.stepBackCount || 0,
         d.stoppedAtStage || '',
         d.lastAction || '',
@@ -997,7 +999,9 @@ export const AdminGullak = () => {
                             <div className="font-semibold text-stone-900">{plan.subscriberDetails?.fullName}</div>
                             <div className="text-[10px] text-stone-500">{plan.subscriberDetails?.phone}</div>
                             <div className="text-[10px] text-stone-400">
-                              Nominee: {plan.nomineeDetails?.name} ({plan.nomineeDetails?.relationship})
+                              {plan.nomineeDetails?.name
+                                ? `Nominee: ${plan.nomineeDetails.name} (${plan.nomineeDetails.relationship || 'Nominee'})`
+                                : 'Nominee: Pending (Added later)'}
                             </div>
                           </td>
                           <td className="py-3.5 px-4">
@@ -1083,12 +1087,12 @@ export const AdminGullak = () => {
           <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-2.5">
             {[
               { id: 'all', label: 'All Drop-Offs', count: drafts.length, tone: 'border-stone-200 text-stone-800' },
-              { id: 'stepped_back_from_step2', label: 'Stepped Back (2→1)', count: funnelCounts.stepped_back_from_step2 || 0, tone: 'border-rose-200 text-rose-800' },
-              { id: 'step1_mobile', label: 'Mobile / Basic', count: funnelCounts.step1_mobile || 0, tone: 'border-amber-200 text-amber-800' },
-              { id: 'step1_email_otp', label: 'Email OTP Pending', count: funnelCounts.step1_email_otp || 0, tone: 'border-amber-200 text-amber-800' },
-              { id: 'step1_address', label: 'Address Stage', count: funnelCounts.step1_address || 0, tone: 'border-orange-200 text-orange-800' },
-              { id: 'step1_kyc_docs', label: 'Subscriber Docs', count: funnelCounts.step1_kyc_docs || 0, tone: 'border-blue-200 text-blue-800' },
-              { id: 'step2_nominee_info', label: 'Step 2: Nominee', count: (funnelCounts.step2_nominee_info || 0) + (funnelCounts.step2_nominee_kyc || 0) + (funnelCounts.step2_ready || 0), tone: 'border-purple-200 text-purple-800' },
+              { id: 'stepped_back_from_step2', label: 'Went Back (2→1)', count: funnelCounts.stepped_back_from_step2 || 0, tone: 'border-rose-200 text-rose-800' },
+              { id: 'step1_mobile', label: 'Page 1: Basic Info', count: funnelCounts.step1_mobile || 0, tone: 'border-amber-200 text-amber-800' },
+              { id: 'step1_email_otp', label: 'Page 1: Email OTP', count: funnelCounts.step1_email_otp || 0, tone: 'border-amber-200 text-amber-800' },
+              { id: 'step1_address', label: 'Page 1: Address', count: funnelCounts.step1_address || 0, tone: 'border-orange-200 text-orange-800' },
+              { id: 'step1_kyc_docs', label: 'Page 1: KYC Docs', count: funnelCounts.step1_kyc_docs || 0, tone: 'border-blue-200 text-blue-800' },
+              { id: 'step2_nominee_info', label: 'Page 2: Nominee (Opt.)', count: (funnelCounts.step2_nominee_info || 0) + (funnelCounts.step2_nominee_kyc || 0) + (funnelCounts.step2_ready || 0), tone: 'border-purple-200 text-purple-800' },
             ].map((item) => {
               const isSelected = dropOffFilter === item.id;
               return (
@@ -1114,10 +1118,10 @@ export const AdminGullak = () => {
           <div className="bg-white p-4 rounded-2xl border border-stone-200 flex flex-col md:flex-row items-center justify-between gap-3">
             <div>
               <h2 className="text-sm font-bold text-stone-900">
-                Drop-Off Leads &amp; Exact Step-Back Tracking ({filteredDrafts.length})
+                Drop-Off Leads &amp; Page Progress Tracking ({filteredDrafts.length})
               </h2>
               <p className="text-[11px] text-stone-500 mt-0.5">
-                Track exactly which user started Shagun Gullak, where they stepped back or left, and contact them via Call / WhatsApp / Email or export CSV for marketing.
+                Track every user who started Shagun Gullak, which Page (Page 1 / Page 2) &amp; field they dropped off at, and reach out via Call / WhatsApp / Email or Export CSV.
               </p>
             </div>
             <div className="flex flex-wrap items-center gap-2 w-full md:w-auto">
@@ -1154,12 +1158,12 @@ export const AdminGullak = () => {
                 <table className="w-full text-left text-xs">
                   <thead className="bg-[#FAF7F2] text-stone-600 font-semibold uppercase tracking-wider text-[10px] border-b border-stone-200">
                     <tr>
-                      <th className="py-3.5 px-4">Mobile &amp; Last Seen</th>
-                      <th className="py-3.5 px-4">User &amp; Contact</th>
-                      <th className="py-3.5 px-4">Plan</th>
-                      <th className="py-3.5 px-4">Kaha Se Step Back / Drop-Off Hua</th>
-                      <th className="py-3.5 px-4">Progress</th>
-                      <th className="py-3.5 px-4 text-right">Marketing &amp; Data</th>
+                      <th className="py-3.5 px-4 whitespace-nowrap">Mobile &amp; Last Seen</th>
+                      <th className="py-3.5 px-4">Applicant &amp; Contact</th>
+                      <th className="py-3.5 px-4 whitespace-nowrap">Monthly Plan</th>
+                      <th className="py-3.5 px-4">Drop-Off Page &amp; Action</th>
+                      <th className="py-3.5 px-4">Fields &amp; Missing Info</th>
+                      <th className="py-3.5 px-4 text-right whitespace-nowrap">Actions</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-stone-100">
@@ -1167,30 +1171,39 @@ export const AdminGullak = () => {
                       const sub = d.subscriberDetails || {};
                       const nom = d.nomineeDetails || {};
                       const subDocs = [sub.aadhaarFrontUrl, sub.aadhaarBackUrl, sub.panCardUrl].filter(Boolean).length;
-                      const nomDocs = [nom.aadhaarFrontUrl, nom.aadhaarBackUrl, nom.panCardUrl].filter(Boolean).length;
                       const addrFilled = Boolean(sub.address?.addressLine && sub.address?.pincode);
-                      const steppedBackFrom2 = Number(d.maxStepReached || 1) === 2 && Number(d.currentStep || 1) === 1;
+                      const wentBackFromPage2 = Number(d.maxStepReached || 1) === 2 && Number(d.currentStep || 1) === 1;
+                      const missingList = [];
+                      if (!sub.fullName) missingList.push('Name');
+                      if (!d.emailVerified) missingList.push('Email OTP');
+                      if (!sub.dob) missingList.push('DOB');
+                      if (!addrFilled) missingList.push('Address');
+                      if (!sub.aadhaarNumber) missingList.push('Aadhaar No.');
+                      if (!sub.aadhaarFrontUrl) missingList.push('Aadhaar Front');
+                      if (!sub.aadhaarBackUrl) missingList.push('Aadhaar Back');
+                      if (!sub.panNumber) missingList.push('PAN No.');
+                      if (!sub.panCardUrl) missingList.push('PAN Card');
                       const waText = encodeURIComponent(
-                        `Namaste ${sub.fullName || 'Patron'}, aapne BL Jewels Shagun Gullak (${formatINR(d.monthlyAmount)}/mo 10+1 plan) par apna enrollment start kiya tha jo ${d.stoppedAtStage || 'pending'} par ruka hai. Apna same number ${d.phoneDigits} daalkar wahin se resume kar sakte hain: https://bljewels.in/shagun-gullak`
+                        `Namaste ${sub.fullName || 'Patron'}, aapne BL Jewels Shagun Gullak (${formatINR(d.monthlyAmount)}/mo 10+1 plan) par apna enrollment start kiya tha jo ${String(d.stoppedAtStage || 'pending').replaceAll('Step', 'Page')} par ruka hai. Apna same number ${d.phoneDigits} daalkar wahin se resume kar sakte hain: https://bljewels.in/shagun-gullak`
                       );
                       return (
-                        <tr key={d._id} className="hover:bg-stone-50/70 transition-colors">
-                          <td className="py-3.5 px-4">
+                        <tr key={d._id} className="hover:bg-stone-50/70 transition-colors align-top">
+                          <td className="py-3.5 px-4 whitespace-nowrap">
                             <div className="flex items-center gap-1.5">
-                              <span className="font-mono font-bold text-[#930303]">+91 {d.phoneDigits}</span>
+                              <span className="font-mono font-bold text-[#930303] whitespace-nowrap">+91 {d.phoneDigits}</span>
                               {d.adminViewed === false && (
                                 <span className="px-1.5 py-0.5 text-[9px] font-black rounded bg-red-600 text-white">
                                   NEW
                                 </span>
                               )}
                             </div>
-                            <div className="text-[10px] text-stone-400 mt-0.5">
+                            <div className="text-[10px] text-stone-400 mt-0.5 whitespace-nowrap">
                               {d.lastActivityAt ? new Date(d.lastActivityAt).toLocaleString('en-IN') : formatDate(d.updatedAt)}
                             </div>
                           </td>
-                          <td className="py-3.5 px-4">
+                          <td className="py-3.5 px-4 min-w-[180px]">
                             <div className="font-semibold text-stone-900">{sub.fullName || 'Name not entered yet'}</div>
-                            <div className="text-[10px] text-stone-500 flex items-center gap-1.5 mt-0.5">
+                            <div className="text-[10.5px] text-stone-500 flex flex-wrap items-center gap-1.5 mt-0.5">
                               <span>{sub.email || 'Email not entered'}</span>
                               {d.emailVerified && (
                                 <span className="px-1.5 py-0.2 rounded bg-emerald-50 text-emerald-700 border border-emerald-200 font-bold text-[9px]">
@@ -1207,35 +1220,35 @@ export const AdminGullak = () => {
                           <td className="py-3.5 px-4 font-bold text-stone-900 whitespace-nowrap">
                             {formatINR(d.monthlyAmount)}/mo
                           </td>
-                          <td className="py-3.5 px-4">
+                          <td className="py-3.5 px-4 min-w-[210px]">
                             <div className="flex flex-wrap items-center gap-1.5">
                               <span
                                 className={`inline-block px-2 py-0.5 rounded-full text-[10px] font-bold uppercase border ${
-                                  steppedBackFrom2
+                                  wentBackFromPage2
                                     ? 'bg-rose-50 text-rose-800 border-rose-200'
                                     : d.currentStep === 2
                                     ? 'bg-blue-50 text-blue-800 border-blue-200'
                                     : 'bg-amber-50 text-amber-800 border-amber-200'
                                 }`}
                               >
-                                {steppedBackFrom2 ? 'Stepped Back (2 → 1)' : `Step ${d.currentStep || 1} of 2`}
+                                {wentBackFromPage2 ? 'Went Back (Page 2 → 1)' : `Page ${d.currentStep || 1} of 2`}
                               </span>
-                              {d.stepBackCount > 0 && !steppedBackFrom2 && (
+                              {d.stepBackCount > 0 && !wentBackFromPage2 && (
                                 <span className="px-1.5 py-0.5 rounded bg-rose-50 text-rose-700 border border-rose-200 text-[9px] font-bold inline-flex items-center gap-0.5">
                                   <Undo2 size={9} /> {d.stepBackCount}x Back
                                 </span>
                               )}
                             </div>
                             <div className="text-[10.5px] text-stone-800 mt-1 font-semibold">
-                              {d.stoppedAtStage || 'In Progress'}
+                              {String(d.stoppedAtStage || 'In Progress').replaceAll('Step', 'Page')}
                             </div>
                             {d.lastAction && (
                               <div className="text-[10px] text-stone-500 mt-0.5">
-                                Last action: <span className="font-medium text-stone-700">{d.lastAction}</span>
+                                Last action: <span className="font-medium text-stone-700">{String(d.lastAction).replaceAll('Step', 'Page')}</span>
                               </div>
                             )}
                           </td>
-                          <td className="py-3.5 px-4">
+                          <td className="py-3.5 px-4 min-w-[180px]">
                             <div className="flex flex-wrap gap-1 text-[9.5px]">
                               <span className={`px-1.5 py-0.5 rounded border ${d.emailVerified ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : 'bg-stone-50 text-stone-400 border-stone-200'}`}>
                                 OTP {d.emailVerified ? '✓' : '—'}
@@ -1244,14 +1257,19 @@ export const AdminGullak = () => {
                                 Addr {addrFilled ? '✓' : '—'}
                               </span>
                               <span className={`px-1.5 py-0.5 rounded border ${subDocs === 3 ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : subDocs > 0 ? 'bg-amber-50 text-amber-800 border-amber-200' : 'bg-stone-50 text-stone-400 border-stone-200'}`}>
-                                Sub {subDocs}/3
+                                Docs {subDocs}/3
                               </span>
-                              <span className={`px-1.5 py-0.5 rounded border ${nomDocs === 3 ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : nomDocs > 0 ? 'bg-amber-50 text-amber-800 border-amber-200' : 'bg-stone-50 text-stone-400 border-stone-200'}`}>
-                                Nom {nomDocs}/3
+                              <span className={`px-1.5 py-0.5 rounded border ${nom.name ? 'bg-blue-50 text-blue-700 border-blue-200' : 'bg-stone-50 text-stone-400 border-stone-200'}`}>
+                                Nominee {nom.name ? '✓' : 'Opt.'}
                               </span>
                             </div>
+                            {missingList.length > 0 && (
+                              <div className="text-[10px] text-rose-700 mt-1 leading-snug">
+                                <strong>Missing:</strong> {missingList.slice(0, 4).join(', ')}{missingList.length > 4 ? ` +${missingList.length - 4} more` : ''}
+                              </div>
+                            )}
                           </td>
-                          <td className="py-3.5 px-4 text-right">
+                          <td className="py-3.5 px-4 text-right whitespace-nowrap">
                             <div className="inline-flex items-center gap-1">
                               <a
                                 href={`tel:+91${d.phoneDigits}`}
@@ -1838,13 +1856,21 @@ export const AdminGullak = () => {
                       <div className="p-4 rounded-xl bg-[#FAF7F2] border border-stone-200 space-y-1.5 text-xs">
                         <div className="font-bold text-stone-900 flex items-center gap-1.5">
                           <Lock size={13} className="text-[#930303]" />
-                          Nominee Details &amp; KYC (Locked for Succession)
+                          Nominee Details &amp; KYC (Optional at Signup • Required Later)
                         </div>
-                        <p><strong>Nominee Name:</strong> {selectedPlan.nomineeDetails?.name} &bull; <strong>Relation:</strong> {selectedPlan.nomineeDetails?.relationship}</p>
-                        <p>
-                          <strong>Contact:</strong> {selectedPlan.nomineeDetails?.phone}
-                          {selectedPlan.nomineeDetails?.email && ` • ${selectedPlan.nomineeDetails.email}`}
-                        </p>
+                        {selectedPlan.nomineeDetails?.name ? (
+                          <>
+                            <p><strong>Nominee Name:</strong> {selectedPlan.nomineeDetails.name} &bull; <strong>Relation:</strong> {selectedPlan.nomineeDetails.relationship || '—'}</p>
+                            <p>
+                              <strong>Contact:</strong> {selectedPlan.nomineeDetails.phone || '—'}
+                              {selectedPlan.nomineeDetails?.email && ` • ${selectedPlan.nomineeDetails.email}`}
+                            </p>
+                          </>
+                        ) : (
+                          <p className="text-amber-800 font-semibold">
+                            Pending — Nominee skipped at enrollment (Required before redemption).
+                          </p>
+                        )}
                         <p>
                           <strong>Nominee Aadhaar:</strong>{' '}
                           <span className="font-mono">{selectedPlan.nomineeDetails?.aadhaarNumber || selectedPlan.nomineeDetails?.idNumber || 'Not submitted'}</span>
@@ -2471,10 +2497,10 @@ export const AdminGullak = () => {
                           : 'bg-amber-50 text-amber-800 border-amber-200'
                       }`}
                     >
-                      Pending at Step {selectedDraft.currentStep || 1} of 2
+                      Pending at Page {selectedDraft.currentStep || 1} of 2
                     </span>
                     <span className="px-2.5 py-0.5 rounded-full bg-stone-100 text-stone-700 border border-stone-200 text-[10px] font-semibold">
-                      {selectedDraft.stoppedAtStage}
+                      {String(selectedDraft.stoppedAtStage || '').replaceAll('Step', 'Page')}
                     </span>
                   </div>
                   <p className="text-[11px] text-stone-500 mt-1">
@@ -2497,10 +2523,10 @@ export const AdminGullak = () => {
                 <div className="flex items-center gap-2">
                   <Clock size={15} className="text-amber-700 shrink-0" />
                   <span>
-                    <strong>Drop-Off Point:</strong> {selectedDraft.lastAction || selectedDraft.stoppedAtStage}
+                    <strong>Drop-Off Point:</strong> {String(selectedDraft.lastAction || selectedDraft.stoppedAtStage || '').replaceAll('Step', 'Page')}
                     {Number(selectedDraft.maxStepReached || 1) === 2 && Number(selectedDraft.currentStep || 1) === 1
-                      ? ' • User reached Step 2 and stepped back to Step 1!'
-                      : ` • Resumes directly at Step ${selectedDraft.currentStep || 1} for +91 ${selectedDraft.phoneDigits}`}
+                      ? ' • User reached Page 2 and went back to Page 1!'
+                      : ` • Resumes directly at Page ${selectedDraft.currentStep || 1} for +91 ${selectedDraft.phoneDigits}`}
                   </span>
                 </div>
                 <div className="flex items-center gap-1.5">
@@ -2526,7 +2552,7 @@ export const AdminGullak = () => {
               {Array.isArray(selectedDraft.stepTimeline) && selectedDraft.stepTimeline.length > 0 && (
                 <div className="p-3.5 rounded-xl bg-stone-50 border border-stone-200 space-y-2">
                   <p className="font-bold text-stone-800 text-[11px] uppercase tracking-wider">
-                    Step-by-Step Drop-Off Journey ({selectedDraft.stepTimeline.length} events)
+                    Page-by-Page Drop-Off Journey ({selectedDraft.stepTimeline.length} events)
                   </p>
                   <div className="flex flex-wrap gap-2">
                     {selectedDraft.stepTimeline.map((ev, idx) => (
@@ -2534,6 +2560,7 @@ export const AdminGullak = () => {
                         key={idx}
                         className={`px-2.5 py-1.5 rounded-lg border text-[10.5px] ${
                           String(ev.action || '').toLowerCase().includes('stepped back') ||
+                          String(ev.action || '').toLowerCase().includes('went back') ||
                           String(ev.action || '').toLowerCase().includes('closed') ||
                           String(ev.action || '').toLowerCase().includes('left')
                             ? 'bg-rose-50 border-rose-200 text-rose-900'
@@ -2541,10 +2568,10 @@ export const AdminGullak = () => {
                         }`}
                       >
                         <div className="font-bold">
-                          #{idx + 1} • Step {ev.step}: {ev.action}
+                          #{idx + 1} • Page {ev.step}: {String(ev.action || '').replaceAll('Step', 'Page')}
                         </div>
                         <div className="text-[9.5px] text-stone-500">
-                          {ev.stage} &bull; {ev.at ? new Date(ev.at).toLocaleString('en-IN') : ''}
+                          {String(ev.stage || '').replaceAll('Step', 'Page')} &bull; {ev.at ? new Date(ev.at).toLocaleString('en-IN') : ''}
                         </div>
                       </div>
                     ))}
@@ -2691,7 +2718,7 @@ export const AdminGullak = () => {
               <p className="text-stone-700 leading-relaxed">
                 Delete saved pending enrollment for{' '}
                 <strong className="font-mono text-[#930303]">+91 {deleteDraftModal.draft.phoneDigits}</strong>{' '}
-                ({deleteDraftModal.draft.subscriberDetails?.fullName || 'Unnamed applicant'})? If deleted, the user will start fresh from Step 1 next time.
+                ({deleteDraftModal.draft.subscriberDetails?.fullName || 'Unnamed applicant'})? If deleted, the user will start fresh from Page 1 next time.
               </p>
               <div className="flex justify-end gap-2 pt-2">
                 <button

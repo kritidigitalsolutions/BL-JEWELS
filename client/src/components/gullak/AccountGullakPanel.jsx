@@ -79,6 +79,29 @@ export const AccountGullakPanel = () => {
   const [earlyRedeemOpen, setEarlyRedeemOpen] = useState(false);
   const [issuedVoucherPopup, setIssuedVoucherPopup] = useState(null);
 
+  // Add / Complete Nominee Later state (since Nominee is optional at signup, required before redemption)
+  const [showNomineeForm, setShowNomineeForm] = useState(false);
+  const [uploadingNomDoc, setUploadingNomDoc] = useState('');
+  const [nomForm, setNomForm] = useState({
+    name: '',
+    relationship: 'Spouse',
+    phone: '',
+    email: '',
+    sameAsSubscriberAddress: true,
+    addressLine: '',
+    city: '',
+    state: '',
+    pincode: '',
+    aadhaarNumber: '',
+    aadhaarFrontUrl: '',
+    aadhaarFrontPublicId: '',
+    aadhaarBackUrl: '',
+    aadhaarBackPublicId: '',
+    panNumber: '',
+    panCardUrl: '',
+    panCardPublicId: '',
+  });
+
   const loadGullakData = async () => {
     setLoading(true);
     try {
@@ -95,6 +118,26 @@ export const AccountGullakPanel = () => {
       if (p0?.subscriberDetails) {
         setKycNumber((prev) => prev || formatAadhaarInput(p0.subscriberDetails.aadhaarNumber || p0.subscriberDetails.idProofNumber || ''));
         setKycPanNumber((prev) => prev || p0.subscriberDetails.panNumber || '');
+      }
+      if (p0?.nomineeDetails) {
+        const nd = p0.nomineeDetails;
+        setNomForm((prev) => ({
+          ...prev,
+          name: prev.name || nd.name || '',
+          relationship: nd.relationship || prev.relationship || 'Spouse',
+          phone: prev.phone || nd.phone || '',
+          email: prev.email || nd.email || '',
+          aadhaarNumber: prev.aadhaarNumber || formatAadhaarInput(nd.aadhaarNumber || ''),
+          aadhaarFrontUrl: prev.aadhaarFrontUrl || nd.aadhaarFrontUrl || '',
+          aadhaarBackUrl: prev.aadhaarBackUrl || nd.aadhaarBackUrl || '',
+          panNumber: prev.panNumber || nd.panNumber || '',
+          panCardUrl: prev.panCardUrl || nd.panCardUrl || '',
+          sameAsSubscriberAddress: nd.sameAsSubscriberAddress ?? prev.sameAsSubscriberAddress,
+          addressLine: prev.addressLine || nd.address?.addressLine || '',
+          city: prev.city || nd.address?.city || '',
+          state: prev.state || nd.address?.state || '',
+          pincode: prev.pincode || nd.address?.pincode || '',
+        }));
       }
     } catch (err) {
       setMsg({ type: 'error', text: err.response?.data?.message || 'Unable to load Shagun Gullak details.' });
@@ -158,6 +201,63 @@ export const AccountGullakPanel = () => {
       loadGullakData();
     } catch (err) {
       setMsg({ type: 'error', text: err.response?.data?.message || 'KYC submission failed.' });
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleNomineeDocFile = async (e, field) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setUploadingNomDoc(field);
+    try {
+      const res = await uploadService.uploadImage(file, 'bl-jewels/gullak-kyc');
+      if (res?.url) {
+        setNomForm((prev) => ({
+          ...prev,
+          [`${field}Url`]: res.url,
+          [`${field}PublicId`]: res.publicId || '',
+        }));
+      }
+    } catch {
+      setMsg({ type: 'error', text: 'Failed to upload Nominee document.' });
+    } finally {
+      setUploadingNomDoc('');
+    }
+  };
+
+  const handleSubmitNomineeLater = async (e) => {
+    e.preventDefault();
+    if (!activePlan) return;
+    setBusy(true);
+    setMsg({ type: '', text: '' });
+    try {
+      const res = await gullakService.submitNominee(activePlan._id, {
+        name: nomForm.name.trim(),
+        relationship: nomForm.relationship,
+        phone: nomForm.phone.trim(),
+        email: nomForm.email.trim(),
+        sameAsSubscriberAddress: nomForm.sameAsSubscriberAddress,
+        address: {
+          addressLine: nomForm.addressLine.trim(),
+          city: nomForm.city.trim(),
+          state: nomForm.state.trim(),
+          pincode: nomForm.pincode.trim(),
+        },
+        aadhaarNumber: nomForm.aadhaarNumber.replace(/\D/g, ''),
+        aadhaarFrontUrl: nomForm.aadhaarFrontUrl,
+        aadhaarFrontPublicId: nomForm.aadhaarFrontPublicId,
+        aadhaarBackUrl: nomForm.aadhaarBackUrl,
+        aadhaarBackPublicId: nomForm.aadhaarBackPublicId,
+        panNumber: nomForm.panNumber.toUpperCase().replace(/\s+/g, ''),
+        panCardUrl: nomForm.panCardUrl,
+        panCardPublicId: nomForm.panCardPublicId,
+      });
+      setShowNomineeForm(false);
+      setMsg({ type: 'success', text: res.message || 'Nominee details & KYC saved successfully!' });
+      loadGullakData();
+    } catch (err) {
+      setMsg({ type: 'error', text: err.response?.data?.message || 'Unable to save Nominee details.' });
     } finally {
       setBusy(false);
     }
@@ -284,7 +384,18 @@ export const AccountGullakPanel = () => {
             {alerts.map((al, i) => (
               <div key={i} className="flex flex-wrap items-center justify-between gap-2 text-xs text-amber-950 bg-white/80 px-3 py-2 rounded-xl border border-amber-200/70">
                 <span>{al.message}</span>
-                {!['kyc_pending', 'kyc_under_review'].includes(al.type) && (
+                {al.type === 'nominee_pending' ? (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (al.planId) setSelectedPlanId(al.planId);
+                      setShowNomineeForm(true);
+                    }}
+                    className="px-3 py-1 bg-amber-700 hover:bg-amber-800 text-white rounded-lg text-[11px] font-bold cursor-pointer"
+                  >
+                    Add Nominee Now
+                  </button>
+                ) : !['kyc_pending', 'kyc_under_review'].includes(al.type) ? (
                   <button
                     type="button"
                     onClick={() => setQuickPayId(al.gullakId)}
@@ -292,7 +403,7 @@ export const AccountGullakPanel = () => {
                   >
                     {al.type === 'kyc_verified_pay' ? 'Pay 1st Installment Now' : 'Pay Now'}
                   </button>
-                )}
+                ) : null}
               </div>
             ))}
           </div>
@@ -661,10 +772,33 @@ export const AccountGullakPanel = () => {
               </div>
 
               <div className="p-4 rounded-xl bg-[#FAF7F2] border border-stone-200 space-y-1.5">
-                <p className="font-bold text-[#930303] uppercase text-[10px] tracking-wider">Nominee Details</p>
-                <p><strong>Nominee Name:</strong> {activePlan.nomineeDetails?.name}</p>
-                <p><strong>Relationship:</strong> {activePlan.nomineeDetails?.relationship}</p>
-                <p><strong>Nominee Phone:</strong> {activePlan.nomineeDetails?.phone}</p>
+                <div className="flex items-center justify-between gap-2">
+                  <p className="font-bold text-[#930303] uppercase text-[10px] tracking-wider">Nominee Details</p>
+                  {!activePlan.isArchivedTrace &&
+                    (!activePlan.nomineeDetails?.name ||
+                      !activePlan.nomineeDetails?.phone ||
+                      !activePlan.nomineeDetails?.aadhaarFrontUrl ||
+                      !activePlan.nomineeDetails?.panCardUrl) && (
+                      <button
+                        type="button"
+                        onClick={() => setShowNomineeForm((v) => !v)}
+                        className="px-2.5 py-1 bg-[#930303] hover:bg-[#7A0303] text-white rounded-lg text-[10px] font-bold cursor-pointer"
+                      >
+                        {showNomineeForm ? 'Hide Form' : '+ Add / Complete Nominee'}
+                      </button>
+                    )}
+                </div>
+                {activePlan.nomineeDetails?.name ? (
+                  <>
+                    <p><strong>Nominee Name:</strong> {activePlan.nomineeDetails.name}</p>
+                    <p><strong>Relationship:</strong> {activePlan.nomineeDetails.relationship || '—'}</p>
+                    <p><strong>Nominee Phone:</strong> {activePlan.nomineeDetails.phone || '—'}</p>
+                  </>
+                ) : (
+                  <p className="text-amber-800 font-semibold">
+                    Pending — Nominee was skipped during signup. Required before maturity / redemption.
+                  </p>
+                )}
                 {activePlan.nomineeDetails?.aadhaarNumber && (
                   <p><strong>Nominee Aadhaar:</strong> <span className="font-mono">{activePlan.nomineeDetails.aadhaarNumber}</span></p>
                 )}
@@ -725,6 +859,150 @@ export const AccountGullakPanel = () => {
                 </p>
               </div>
             </div>
+
+            {showNomineeForm &&
+              !activePlan.isArchivedTrace &&
+              (!activePlan.nomineeDetails?.name ||
+                !activePlan.nomineeDetails?.phone ||
+                !activePlan.nomineeDetails?.aadhaarFrontUrl ||
+                !activePlan.nomineeDetails?.panCardUrl) && (
+                <form onSubmit={handleSubmitNomineeLater} className="p-4 rounded-xl bg-amber-50/70 border border-amber-200 space-y-3 text-xs">
+                  <p className="font-bold text-stone-900">
+                    Complete Nominee Details &amp; KYC (Required Before Maturity / Redemption)
+                  </p>
+                  <div className="grid sm:grid-cols-3 gap-2.5">
+                    <input
+                      type="text"
+                      required
+                      placeholder="Nominee Full Name *"
+                      value={nomForm.name}
+                      onChange={(e) => setNomForm({ ...nomForm, name: e.target.value })}
+                      className="px-3 py-2 bg-white border border-stone-200 rounded-lg"
+                    />
+                    <select
+                      value={nomForm.relationship}
+                      onChange={(e) => setNomForm({ ...nomForm, relationship: e.target.value })}
+                      className="px-3 py-2 bg-white border border-stone-200 rounded-lg"
+                    >
+                      <option value="Spouse">Spouse</option>
+                      <option value="Mother">Mother</option>
+                      <option value="Father">Father</option>
+                      <option value="Son">Son</option>
+                      <option value="Daughter">Daughter</option>
+                      <option value="Sibling">Sibling</option>
+                      <option value="Other Legal Heir">Other Legal Heir</option>
+                    </select>
+                    <input
+                      type="tel"
+                      required
+                      placeholder="Nominee 10-digit Mobile *"
+                      value={nomForm.phone}
+                      onChange={(e) => setNomForm({ ...nomForm, phone: e.target.value })}
+                      className="px-3 py-2 bg-white border border-stone-200 rounded-lg"
+                    />
+                  </div>
+                  <div className="grid sm:grid-cols-2 gap-2.5">
+                    <input
+                      type="text"
+                      inputMode="numeric"
+                      maxLength={14}
+                      required
+                      placeholder="Nominee 12-digit Aadhaar (1234-5678-9012) *"
+                      value={nomForm.aadhaarNumber}
+                      onChange={(e) => setNomForm({ ...nomForm, aadhaarNumber: formatAadhaarInput(e.target.value) })}
+                      className="px-3 py-2 bg-white border border-stone-200 rounded-lg font-mono"
+                    />
+                    <input
+                      type="text"
+                      maxLength={10}
+                      required
+                      placeholder="Nominee PAN (ABCDE1234F) *"
+                      value={nomForm.panNumber}
+                      onChange={(e) => setNomForm({ ...nomForm, panNumber: e.target.value.toUpperCase() })}
+                      className="px-3 py-2 bg-white border border-stone-200 rounded-lg font-mono uppercase"
+                    />
+                  </div>
+                  <label className="flex items-center gap-2 text-[11px] font-semibold text-stone-700 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={nomForm.sameAsSubscriberAddress}
+                      onChange={(e) => setNomForm({ ...nomForm, sameAsSubscriberAddress: e.target.checked })}
+                      className="accent-[#930303]"
+                    />
+                    <span>Nominee Address Same as Subscriber</span>
+                  </label>
+                  {!nomForm.sameAsSubscriberAddress && (
+                    <div className="grid sm:grid-cols-4 gap-2">
+                      <input
+                        type="text"
+                        required
+                        placeholder="Address Line *"
+                        value={nomForm.addressLine}
+                        onChange={(e) => setNomForm({ ...nomForm, addressLine: e.target.value })}
+                        className="sm:col-span-2 px-3 py-2 bg-white border border-stone-200 rounded-lg"
+                      />
+                      <input
+                        type="text"
+                        required
+                        placeholder="City *"
+                        value={nomForm.city}
+                        onChange={(e) => setNomForm({ ...nomForm, city: e.target.value })}
+                        className="px-3 py-2 bg-white border border-stone-200 rounded-lg"
+                      />
+                      <input
+                        type="text"
+                        required
+                        maxLength={6}
+                        placeholder="PIN Code *"
+                        value={nomForm.pincode}
+                        onChange={(e) => setNomForm({ ...nomForm, pincode: e.target.value.replace(/\D/g, '') })}
+                        className="px-3 py-2 bg-white border border-stone-200 rounded-lg font-mono"
+                      />
+                      <input
+                        type="text"
+                        required
+                        placeholder="State *"
+                        value={nomForm.state}
+                        onChange={(e) => setNomForm({ ...nomForm, state: e.target.value })}
+                        className="sm:col-span-2 px-3 py-2 bg-white border border-stone-200 rounded-lg"
+                      />
+                    </div>
+                  )}
+                  <div className="grid sm:grid-cols-3 gap-2.5">
+                    <label className="px-3 py-2 bg-[#930303] text-white rounded-lg font-semibold text-center cursor-pointer flex items-center justify-center gap-1.5">
+                      <UploadCloud size={14} />
+                      <span>{uploadingNomDoc === 'aadhaarFront' ? 'Uploading...' : nomForm.aadhaarFrontUrl ? '✓ Aadhaar Front' : 'Aadhaar Front *'}</span>
+                      <input type="file" accept="image/*,.pdf" className="hidden" onChange={(e) => handleNomineeDocFile(e, 'aadhaarFront')} />
+                    </label>
+                    <label className="px-3 py-2 bg-[#930303] text-white rounded-lg font-semibold text-center cursor-pointer flex items-center justify-center gap-1.5">
+                      <UploadCloud size={14} />
+                      <span>{uploadingNomDoc === 'aadhaarBack' ? 'Uploading...' : nomForm.aadhaarBackUrl ? '✓ Aadhaar Back' : 'Aadhaar Back *'}</span>
+                      <input type="file" accept="image/*,.pdf" className="hidden" onChange={(e) => handleNomineeDocFile(e, 'aadhaarBack')} />
+                    </label>
+                    <label className="px-3 py-2 bg-[#930303] text-white rounded-lg font-semibold text-center cursor-pointer flex items-center justify-center gap-1.5">
+                      <UploadCloud size={14} />
+                      <span>{uploadingNomDoc === 'panCard' ? 'Uploading...' : nomForm.panCardUrl ? '✓ PAN Card' : 'PAN Card *'}</span>
+                      <input type="file" accept="image/*,.pdf" className="hidden" onChange={(e) => handleNomineeDocFile(e, 'panCard')} />
+                    </label>
+                  </div>
+                  <div className="flex justify-end gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setShowNomineeForm(false)}
+                      className="px-3.5 py-2 bg-white border border-stone-200 rounded-lg font-semibold cursor-pointer"
+                    >
+                      Cancel
+                    </button>
+                    <button
+                      type="submit"
+                      disabled={busy || Boolean(uploadingNomDoc)}
+                      className="px-4 py-2 bg-stone-900 hover:bg-black text-white rounded-lg font-bold cursor-pointer disabled:opacity-60"
+                    >
+                      {busy ? 'Saving Nominee...' : 'Save Nominee Details & KYC'}
+                    </button>
+                  </div>
+                </form>
+              )}
 
             {/* Allow KYC re-upload only on non-archived plans if proof is pending or rejected */}
             {!activePlan.isArchivedTrace && ['pending', 'rejected'].includes(activePlan.subscriberDetails?.kycStatus) && (

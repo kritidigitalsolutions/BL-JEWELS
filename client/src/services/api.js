@@ -246,6 +246,7 @@ export const gullakService = {
   enroll: (data) => api.post('/gullak/enroll', data).then((res) => res.data),
   getMyPlans: () => api.get('/gullak/my').then((res) => res.data),
   submitKyc: (id, data) => api.post(`/gullak/my/${id}/kyc`, data).then((res) => res.data),
+  submitNominee: (id, data) => api.post(`/gullak/my/${id}/nominee`, data).then((res) => res.data),
   redeemEarly: (id) => api.post(`/gullak/my/${id}/redeem-early`).then((res) => res.data),
   cancelPlan: (id, reason) => api.post(`/gullak/my/${id}/cancel`, { reason }).then((res) => res.data),
 };

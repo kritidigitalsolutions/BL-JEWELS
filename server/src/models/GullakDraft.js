@@ -52,7 +52,7 @@ const gullakDraftSchema = new mongoose.Schema(
     },
     stoppedAtStage: {
       type: String,
-      default: 'Step 1: Entered Mobile Number',
+      default: 'Page 1: Entered Mobile Number',
       trim: true,
     },
     dropOffPoint: {
