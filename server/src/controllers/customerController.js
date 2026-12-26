@@ -32,7 +32,7 @@ export const sendCode = purpose => async (req, res) => {
     const now = new Date();
     const otp = String(crypto.randomInt(100000, 1000000));
     // Unique index + conditional upsert reserve the resend slot across concurrent requests.
-    await Challenge.findOneAndUpdate({ email, purpose, sentAt: { $lt: new Date(Date.now() - 60000) } },
+    await Challenge.findOneAndUpdate({ email, purpose, sentAt: { $lt: new Date(Date.now() - 30000) } },
       { $set: { digest: digest(email, purpose, otp), attempts: 0, sentAt: now, expiresAt: new Date(Date.now() + 600000) } }, { upsert: true });
     const user = await User.findOne({ email });
     if ((purpose === 'login' || user) && isEmailConfigured()) {
@@ -52,10 +52,10 @@ export const sendCode = purpose => async (req, res) => {
     res.json({
       success: true,
       message: 'Verification code sent to your email.',
-      retryAfter: 60,
+      retryAfter: 30,
     });
   } catch (error) {
-    if (error.code === 11000) return res.status(429).json({ message: 'Please wait 60 seconds before requesting another code.' });
+    if (error.code === 11000) return res.status(429).json({ message: 'Please wait 30 seconds before requesting another code.' });
     res.status(503).json({ message: 'Could not send email. Please try again later.' });
   }
 };

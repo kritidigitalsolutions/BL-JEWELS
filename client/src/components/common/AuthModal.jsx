@@ -99,7 +99,7 @@ export const AuthModal = () => {
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [isAuthModalOpen, closeAuthModal]);
 
-  // 60-second cooldown timer for Auth OTP
+  // 30-second cooldown timer for Auth OTP
   useEffect(() => {
     if (resendCooldown <= 0) return;
     const timer = setInterval(() => {
@@ -108,7 +108,7 @@ export const AuthModal = () => {
     return () => clearInterval(timer);
   }, [resendCooldown]);
 
-  // 60-second cooldown timer for Forgot Password OTP
+  // 30-second cooldown timer for Forgot Password OTP
   useEffect(() => {
     if (forgotCooldown <= 0) return;
     const timer = setInterval(() => {
@@ -151,7 +151,7 @@ export const AuthModal = () => {
           setOtpPurpose('login');
           setOtpEmail(res.email || email);
           setInfoMsg(res.message || `A 6-digit verification code has been dispatched to ${res.email || email}.`);
-          setResendCooldown(60);
+          setResendCooldown(30);
           setOtp('');
         } else if (res.success) {
           await handlePostAuthSuccess();
@@ -165,7 +165,7 @@ export const AuthModal = () => {
           setOtpPurpose('register');
           setOtpEmail(res.email || email);
           setInfoMsg(res.message || `A 6-digit verification code has been dispatched to ${res.email || email}.`);
-          setResendCooldown(60);
+          setResendCooldown(30);
           setOtp('');
         } else if (res.success) {
           await handlePostAuthSuccess();
@@ -222,7 +222,7 @@ export const AuthModal = () => {
       const res = await resendAuthOtp(otpEmail, otpPurpose);
       if (res.success) {
         setInfoMsg(res.message || `A fresh 6-digit verification code has been sent to ${otpEmail}.`);
-        setResendCooldown(60);
+        setResendCooldown(30);
       } else {
         setErrorMsg(res.message || 'Could not resend code. Please try again later.');
       }
@@ -250,7 +250,7 @@ export const AuthModal = () => {
       const res = await authService.forgotPassword(cleanForgotEmail);
       if (res.success) {
         setForgotStep('reset');
-        setForgotCooldown(60);
+        setForgotCooldown(30);
         setForgotOtp('');
         setNewPassword('');
         setConfirmPassword('');

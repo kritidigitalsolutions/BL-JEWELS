@@ -81,7 +81,7 @@ export const AuthPage = () => {
     }
   }, [isAuthenticated, navigate, destination]);
 
-  // 60-Second Cooldown Countdown Timers
+  // 30-Second Cooldown Countdown Timers
   useEffect(() => {
     if (resendCooldown <= 0) return;
     const timer = setInterval(() => {
@@ -112,7 +112,7 @@ export const AuthPage = () => {
           setOtpPurpose('login');
           setOtpEmail(res.email || email);
           setInfoMsg(res.message || `A 6-digit verification code has been dispatched to ${res.email || email}.`);
-          setResendCooldown(60);
+          setResendCooldown(30);
           setOtp('');
         } else if (res.success) {
           navigate(destination, { replace: true });
@@ -126,7 +126,7 @@ export const AuthPage = () => {
           setOtpPurpose('register');
           setOtpEmail(res.email || email);
           setInfoMsg(res.message || `A 6-digit verification code has been dispatched to ${res.email || email}.`);
-          setResendCooldown(60);
+          setResendCooldown(30);
           setOtp('');
         } else if (res.success) {
           navigate(destination, { replace: true });
@@ -183,7 +183,7 @@ export const AuthPage = () => {
       const res = await resendAuthOtp(otpEmail, otpPurpose);
       if (res.success) {
         setInfoMsg(res.message || `A fresh 6-digit verification code has been sent to ${otpEmail}.`);
-        setResendCooldown(60);
+        setResendCooldown(30);
       } else {
         setErrorMsg(res.message || 'Could not resend code. Please try again later.');
       }
@@ -211,7 +211,7 @@ export const AuthPage = () => {
       const res = await authService.forgotPassword(cleanForgotEmail);
       if (res.success) {
         setForgotStep('reset');
-        setForgotCooldown(60);
+        setForgotCooldown(30);
         setForgotOtp('');
         setNewPassword('');
         setConfirmPassword('');

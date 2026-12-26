@@ -262,7 +262,7 @@ export const GullakEnrollModal = ({
         name: fullName.trim() || 'Patron',
       });
       setEmailOtpSent(true);
-      setOtpCooldown(45);
+      setOtpCooldown(30);
       setOtpInfoMsg(res.message || `6-digit OTP sent to ${cleanSubEmail}`);
     } catch (err) {
       setErrorMsg(err.response?.data?.message || 'Unable to send Email OTP.');

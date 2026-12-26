@@ -667,7 +667,7 @@ export const AccountPage = () => {
       const res = await authService.changePasswordOtp();
       if (res.success) {
         setPwdStep('otp');
-        setPwdCooldown(60);
+        setPwdCooldown(30);
         setPwdSuccess(res.message || `A 6-digit verification code has been dispatched to ${user.email}.`);
       } else {
         setPwdError(res.message || 'Failed to dispatch verification code.');
@@ -720,7 +720,7 @@ export const AccountPage = () => {
     try {
       const res = await authService.changePasswordOtp();
       if (res.success) {
-        setPwdCooldown(60);
+        setPwdCooldown(30);
         setPwdSuccess(`A new verification code has been dispatched to ${user.email}.`);
       } else {
         setPwdError(res.message || 'Could not resend verification code.');

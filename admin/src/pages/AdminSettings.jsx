@@ -91,6 +91,7 @@ export const AdminSettings = () => {
   const [emailOtpStep, setEmailOtpStep] = useState(false);
   const [emailOtpCode, setEmailOtpCode] = useState('');
   const [emailOtpSending, setEmailOtpSending] = useState(false);
+  const [emailOtpCooldown, setEmailOtpCooldown] = useState(0);
   const [emailUpdating, setEmailUpdating] = useState(false);
   const [emailMessage, setEmailMessage] = useState({ type: '', text: '' });
 
@@ -104,8 +105,21 @@ export const AdminSettings = () => {
   const [passOtpStep, setPassOtpStep] = useState(false);
   const [passOtpCode, setPassOtpCode] = useState('');
   const [passOtpSending, setPassOtpSending] = useState(false);
+  const [passOtpCooldown, setPassOtpCooldown] = useState(0);
   const [passUpdating, setPassUpdating] = useState(false);
   const [passMessage, setPassMessage] = useState({ type: '', text: '' });
+
+  useEffect(() => {
+    if (emailOtpCooldown <= 0) return;
+    const t = setInterval(() => setEmailOtpCooldown((p) => (p > 0 ? p - 1 : 0)), 1000);
+    return () => clearInterval(t);
+  }, [emailOtpCooldown]);
+
+  useEffect(() => {
+    if (passOtpCooldown <= 0) return;
+    const t = setInterval(() => setPassOtpCooldown((p) => (p > 0 ? p - 1 : 0)), 1000);
+    return () => clearInterval(t);
+  }, [passOtpCooldown]);
 
   // Load Settings and Legal Pages on mount
   useEffect(() => {
@@ -302,7 +316,8 @@ export const AdminSettings = () => {
   // TAB 3 - FLOW 1: EMAIL & USERNAME HANDLERS
   // ──────────────────────────────────────────────────────────
   const handleSendEmailOtp = async (e) => {
-    e.preventDefault();
+    e?.preventDefault();
+    if (emailOtpStep && emailOtpCooldown > 0) return;
     setEmailMessage({ type: '', text: '' });
 
     const cleanUsername = usernameInput.trim().toLowerCase();
@@ -340,6 +355,7 @@ export const AdminSettings = () => {
       const res = await authService.requestCredentialOtp({ action: 'email_username' });
       if (res.success) {
         setEmailOtpStep(true);
+        setEmailOtpCooldown(30);
         setEmailMessage({
           type: 'success',
           text: res.message || `Verification code sent to current email: ${user?.email}. Enter below to verify.`,
@@ -410,7 +426,8 @@ export const AdminSettings = () => {
   // TAB 3 - FLOW 2: PASSWORD CHANGE HANDLERS
   // ──────────────────────────────────────────────────────────
   const handleSendPassOtp = async (e) => {
-    e.preventDefault();
+    e?.preventDefault();
+    if (passOtpStep && passOtpCooldown > 0) return;
     setPassMessage({ type: '', text: '' });
 
     if (!newPassword || newPassword.length < 8) {
@@ -427,6 +444,7 @@ export const AdminSettings = () => {
       const res = await authService.requestCredentialOtp({ action: 'password' });
       if (res.success) {
         setPassOtpStep(true);
+        setPassOtpCooldown(30);
         setPassMessage({
           type: 'success',
           text: res.message || `Password authorization code dispatched to ${user?.email}.`,
@@ -1410,6 +1428,22 @@ export const AdminSettings = () => {
                             Back
                           </button>
                         </div>
+                        <div className="text-center pt-1">
+                          {emailOtpCooldown > 0 ? (
+                            <span className="text-[11px] text-stone-500">
+                              Resend OTP in <strong className="font-mono text-stone-800">{emailOtpCooldown}s</strong>
+                            </span>
+                          ) : (
+                            <button
+                              type="button"
+                              onClick={() => handleSendEmailOtp()}
+                              disabled={emailOtpSending}
+                              className="text-[11px] font-semibold text-[#930303] hover:underline cursor-pointer disabled:opacity-50"
+                            >
+                              {emailOtpSending ? 'Sending...' : 'Resend OTP Code'}
+                            </button>
+                          )}
+                        </div>
                       </div>
                     </div>
                   ) : (
@@ -1574,6 +1608,22 @@ export const AdminSettings = () => {
                           >
                             Back
                           </button>
+                        </div>
+                        <div className="text-center pt-1">
+                          {passOtpCooldown > 0 ? (
+                            <span className="text-[11px] text-stone-500">
+                              Resend OTP in <strong className="font-mono text-stone-800">{passOtpCooldown}s</strong>
+                            </span>
+                          ) : (
+                            <button
+                              type="button"
+                              onClick={() => handleSendPassOtp()}
+                              disabled={passOtpSending}
+                              className="text-[11px] font-semibold text-[#930303] hover:underline cursor-pointer disabled:opacity-50"
+                            >
+                              {passOtpSending ? 'Sending...' : 'Resend OTP Code'}
+                            </button>
+                          )}
                         </div>
                       </div>
                     </div>

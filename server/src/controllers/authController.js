@@ -461,7 +461,7 @@ export const verifyLoginOtp = async (req, res) => {
 };
 
 /**
- * Resends 6-digit OTP for Registration or Login with 60-second cooldown rate limit.
+ * Resends 6-digit OTP for Registration or Login with 30-second cooldown rate limit.
  */
 export const resendAuthOtp = async (req, res) => {
   try {
@@ -479,11 +479,11 @@ export const resendAuthOtp = async (req, res) => {
       challenge = (memoryStore.challenges || []).find(c => c.email === cleanEmail && c.purpose === purpose);
     }
 
-    // Cooldown check (60 seconds)
+    // Cooldown check (30 seconds)
     if (challenge && challenge.sentAt) {
       const elapsed = Date.now() - new Date(challenge.sentAt).getTime();
-      if (elapsed < 60000) {
-        const remaining = Math.ceil((60000 - elapsed) / 1000);
+      if (elapsed < 30000) {
+        const remaining = Math.ceil((30000 - elapsed) / 1000);
         return res.status(429).json({
           success: false,
           message: `Please wait ${remaining} seconds before requesting another code.`,

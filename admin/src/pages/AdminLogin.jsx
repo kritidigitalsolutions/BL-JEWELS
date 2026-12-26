@@ -24,6 +24,15 @@ export const AdminLogin = () => {
   const [forgotLoading, setForgotLoading] = useState(false);
   const [forgotError, setForgotError] = useState('');
   const [forgotSuccessMsg, setForgotSuccessMsg] = useState('');
+  const [forgotCooldown, setForgotCooldown] = useState(0);
+
+  useEffect(() => {
+    if (forgotCooldown <= 0) return;
+    const timer = setInterval(() => {
+      setForgotCooldown((prev) => (prev > 0 ? prev - 1 : 0));
+    }, 1000);
+    return () => clearInterval(timer);
+  }, [forgotCooldown]);
 
   // Lock body background to royal obsidian maroon while on Login screen
   useEffect(() => {
@@ -69,7 +78,8 @@ export const AdminLogin = () => {
 
   // Step 1: Request OTP via Google SMTP
   const handleRequestOtp = async (e) => {
-    e.preventDefault();
+    e?.preventDefault();
+    if (forgotStep === 'otp' && forgotCooldown > 0) return;
     setForgotError('');
     setForgotSuccessMsg('');
     setForgotLoading(true);
@@ -78,6 +88,7 @@ export const AdminLogin = () => {
       const res = await authService.forgotPassword(forgotEmail);
       if (res.success) {
         setForgotSuccessMsg(res.message || 'Verification code dispatched to your email.');
+        setForgotCooldown(30);
         setForgotStep('otp');
       } else {
         setForgotError(res.message || 'Failed to dispatch verification code.');
@@ -422,14 +433,20 @@ export const AdminLogin = () => {
                 </button>
 
                 <div className="text-center">
-                  <button
-                    type="button"
-                    onClick={handleRequestOtp}
-                    disabled={forgotLoading}
-                    className="text-[11px] text-[#DFBF68] hover:text-[#FFF5D6] transition-colors"
-                  >
-                    Resend OTP Code
-                  </button>
+                  {forgotCooldown > 0 ? (
+                    <span className="text-[11px] text-stone-400">
+                      Resend OTP in <strong className="font-mono text-[#DFBF68]">{forgotCooldown}s</strong>
+                    </span>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => handleRequestOtp()}
+                      disabled={forgotLoading}
+                      className="text-[11px] text-[#DFBF68] hover:text-[#FFF5D6] transition-colors cursor-pointer disabled:opacity-50"
+                    >
+                      Resend OTP Code
+                    </button>
+                  )}
                 </div>
               </form>
             )}

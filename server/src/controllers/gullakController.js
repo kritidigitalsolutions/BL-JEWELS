@@ -499,8 +499,8 @@ export const sendGullakEmailOtp = async (req, res) => {
       const existing = await EmailChallenge.findOne({ email: cleanEmail, purpose: 'gullak_enroll' });
       if (existing?.sentAt) {
         const elapsed = Date.now() - new Date(existing.sentAt).getTime();
-        if (elapsed < 45000) {
-          const remaining = Math.ceil((45000 - elapsed) / 1000);
+        if (elapsed < 30000) {
+          const remaining = Math.ceil((30000 - elapsed) / 1000);
           return res.status(429).json({
             success: false,
             message: `Please wait ${remaining}s before requesting a new Email OTP.`,
