@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   X,
@@ -17,9 +17,14 @@ import {
   ZoomIn,
   Mail,
 } from 'lucide-react';
-import { gullakService, uploadService } from '../../services/api';
+import { api, gullakService, uploadService } from '../../services/api';
 import { useAuthStore } from '../../store/authStore';
 import { ShagunGullakLogoIcon } from './GullakIcons';
+
+const getPhone10 = (val = '') => {
+  const digits = String(val || '').replace(/\D/g, '');
+  return digits.length >= 10 ? digits.slice(-10) : '';
+};
 
 const formatINR = (val) => `₹${Number(val || 0).toLocaleString('en-IN')}`;
 const PAN_REGEX = /^[A-Z]{5}[0-9]{4}[A-Z]{1}$/;
@@ -194,6 +199,9 @@ export const GullakEnrollModal = ({
   const [errorMsg, setErrorMsg] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [enrolledPlan, setEnrolledPlan] = useState(null);
+  const [checkingDraft, setCheckingDraft] = useState(false);
+  const [resumedNotice, setResumedNotice] = useState('');
+  const [draftSavedHint, setDraftSavedHint] = useState(false);
 
   // Email-only OTP verification state (no mobile OTP)
   const [emailOtpSent, setEmailOtpSent] = useState(false);
@@ -205,30 +213,397 @@ export const GullakEnrollModal = ({
   const [verifiedEmail, setVerifiedEmail] = useState('');
   const [emailVerificationToken, setEmailVerificationToken] = useState('');
 
+  const checkedPhoneRef = useRef('');
+  const isHydratingRef = useRef(false);
+  const lastSavedHashRef = useRef('');
+  const saveTimerRef = useRef(null);
+  const latestPayloadRef = useRef(null);
+
   useEffect(() => {
     if (otpCooldown <= 0) return undefined;
     const t = setTimeout(() => setOtpCooldown((c) => Math.max(0, c - 1)), 1000);
     return () => clearTimeout(t);
   }, [otpCooldown]);
 
-  useEffect(() => {
-    if (isOpen) {
-      setStep(1);
-      setErrorMsg('');
-      setEnrolledPlan(null);
-      setEmailOtpSent(false);
-      setEmailOtpInput('');
-      setOtpInfoMsg('');
-      if (initialAmount) setMonthlyAmount(initialAmount);
-      if (initialPhone) setPhone(initialPhone);
-      if (user) {
-        setFullName((prev) => prev || user.name || '');
-        setPhone((prev) => prev || user.phone || '');
-        setEmail((prev) => prev || user.email || '');
-        setSubPanNumber((prev) => prev || user.panNumber || '');
+  const resetFormFields = useCallback((keepPhone = '', keepAmount = 5000) => {
+    setStep(1);
+    setMonthlyAmount(keepAmount || 5000);
+    setFullName('');
+    setPhone(keepPhone || '');
+    setEmail('');
+    setDob('');
+    setIsResidentIndian(true);
+    setSubAddressLine('');
+    setSubCity('');
+    setSubState('');
+    setSubPincode('');
+    setSubAadhaarNumber('');
+    setSubAadhaarFront({ url: '', publicId: '' });
+    setSubAadhaarBack({ url: '', publicId: '' });
+    setSubPanNumber('');
+    setSubPanCard({ url: '', publicId: '' });
+
+    setNomineeName('');
+    setNomineeRelationship('Spouse');
+    setNomineePhone('');
+    setNomineeEmail('');
+    setNomineeDob('');
+    setSameAsSubAddress(true);
+    setNomAddressLine('');
+    setNomCity('');
+    setNomState('');
+    setNomPincode('');
+    setNomAadhaarNumber('');
+    setNomAadhaarFront({ url: '', publicId: '' });
+    setNomAadhaarBack({ url: '', publicId: '' });
+    setNomPanNumber('');
+    setNomPanCard({ url: '', publicId: '' });
+
+    setAcceptedTerms(false);
+    setVerifiedEmail('');
+    setEmailVerificationToken('');
+    setEmailOtpSent(false);
+    setEmailOtpInput('');
+    setOtpInfoMsg('');
+  }, []);
+
+  const buildDraftPayload = useCallback(
+    (overrides = {}) => {
+      const subAadhaarClean = String(subAadhaarNumber || '').replace(/\D/g, '');
+      const nomAadhaarClean = String(nomAadhaarNumber || '').replace(/\D/g, '');
+      return {
+        phone: (overrides.phone ?? phone).trim(),
+        monthlyAmount: Number(overrides.monthlyAmount ?? monthlyAmount) || minAmt,
+        dueDayOfMonth: autoDueDay,
+        currentStep: overrides.currentStep ?? (step === 2 ? 2 : 1),
+        eventAction: overrides.eventAction || '',
+        emailVerificationToken: overrides.emailVerificationToken ?? emailVerificationToken,
+        acceptedTerms: overrides.acceptedTerms ?? acceptedTerms,
+        subscriberDetails: {
+          fullName: fullName.trim(),
+          phone: (overrides.phone ?? phone).trim(),
+          email: email.trim().toLowerCase(),
+          dob,
+          isResidentIndian,
+          aadhaarNumber: subAadhaarClean,
+          aadhaarFrontUrl: overrides.subAadhaarFrontUrl ?? subAadhaarFront.url,
+          aadhaarFrontPublicId: overrides.subAadhaarFrontPublicId ?? subAadhaarFront.publicId,
+          aadhaarBackUrl: overrides.subAadhaarBackUrl ?? subAadhaarBack.url,
+          aadhaarBackPublicId: overrides.subAadhaarBackPublicId ?? subAadhaarBack.publicId,
+          panNumber: subPanNumber.toUpperCase().replace(/\s+/g, ''),
+          panCardUrl: overrides.subPanCardUrl ?? subPanCard.url,
+          panCardPublicId: overrides.subPanCardPublicId ?? subPanCard.publicId,
+          address: {
+            addressLine: subAddressLine.trim(),
+            city: subCity.trim(),
+            state: subState.trim(),
+            pincode: subPincode.trim(),
+          },
+        },
+        nomineeDetails: {
+          name: nomineeName.trim(),
+          relationship: nomineeRelationship.trim() || 'Spouse',
+          phone: nomineePhone.trim(),
+          email: nomineeEmail.trim().toLowerCase(),
+          dob: nomineeDob,
+          sameAsSubscriberAddress: sameAsSubAddress,
+          aadhaarNumber: nomAadhaarClean,
+          aadhaarFrontUrl: overrides.nomAadhaarFrontUrl ?? nomAadhaarFront.url,
+          aadhaarFrontPublicId: overrides.nomAadhaarFrontPublicId ?? nomAadhaarFront.publicId,
+          aadhaarBackUrl: overrides.nomAadhaarBackUrl ?? nomAadhaarBack.url,
+          aadhaarBackPublicId: overrides.nomAadhaarBackPublicId ?? nomAadhaarBack.publicId,
+          panNumber: nomPanNumber.toUpperCase().replace(/\s+/g, ''),
+          panCardUrl: overrides.nomPanCardUrl ?? nomPanCard.url,
+          panCardPublicId: overrides.nomPanCardPublicId ?? nomPanCard.publicId,
+          address: {
+            addressLine: nomAddressLine.trim(),
+            city: nomCity.trim(),
+            state: nomState.trim(),
+            pincode: nomPincode.trim(),
+          },
+        },
+      };
+    },
+    [
+      phone,
+      monthlyAmount,
+      minAmt,
+      autoDueDay,
+      step,
+      emailVerificationToken,
+      acceptedTerms,
+      fullName,
+      email,
+      dob,
+      isResidentIndian,
+      subAadhaarNumber,
+      subAadhaarFront,
+      subAadhaarBack,
+      subPanNumber,
+      subPanCard,
+      subAddressLine,
+      subCity,
+      subState,
+      subPincode,
+      nomineeName,
+      nomineeRelationship,
+      nomineePhone,
+      nomineeEmail,
+      nomineeDob,
+      sameAsSubAddress,
+      nomAadhaarNumber,
+      nomAadhaarFront,
+      nomAadhaarBack,
+      nomPanNumber,
+      nomPanCard,
+      nomAddressLine,
+      nomCity,
+      nomState,
+      nomPincode,
+    ]
+  );
+
+  const applyDraftToForm = useCallback(
+    (draft, serverEmailToken = '', fallbackPhone = '', fallbackAmount = 5000) => {
+      const sub = draft?.subscriberDetails || {};
+      const subAddr = sub.address || {};
+      const nom = draft?.nomineeDetails || {};
+      const nomAddr = nom.address || {};
+
+      setMonthlyAmount(Number(draft?.monthlyAmount) || fallbackAmount || 5000);
+      setFullName(sub.fullName || '');
+      setPhone(sub.phone || draft?.phoneRaw || fallbackPhone || '');
+      setEmail(sub.email || '');
+      setDob(sub.dob || '');
+      setIsResidentIndian(sub.isResidentIndian !== undefined ? Boolean(sub.isResidentIndian) : true);
+      setSubAddressLine(subAddr.addressLine || '');
+      setSubCity(subAddr.city || '');
+      setSubState(subAddr.state || '');
+      setSubPincode(subAddr.pincode || '');
+      setSubAadhaarNumber(formatAadhaarInput(sub.aadhaarNumber || ''));
+      setSubAadhaarFront({ url: sub.aadhaarFrontUrl || '', publicId: sub.aadhaarFrontPublicId || '' });
+      setSubAadhaarBack({ url: sub.aadhaarBackUrl || '', publicId: sub.aadhaarBackPublicId || '' });
+      setSubPanNumber(sub.panNumber || '');
+      setSubPanCard({ url: sub.panCardUrl || '', publicId: sub.panCardPublicId || '' });
+
+      setNomineeName(nom.name || '');
+      setNomineeRelationship(nom.relationship || 'Spouse');
+      setNomineePhone(nom.phone || '');
+      setNomineeEmail(nom.email || '');
+      setNomineeDob(nom.dob || '');
+      setSameAsSubAddress(nom.sameAsSubscriberAddress !== undefined ? Boolean(nom.sameAsSubscriberAddress) : true);
+      setNomAddressLine(nomAddr.addressLine || '');
+      setNomCity(nomAddr.city || '');
+      setNomState(nomAddr.state || '');
+      setNomPincode(nomAddr.pincode || '');
+      setNomAadhaarNumber(formatAadhaarInput(nom.aadhaarNumber || ''));
+      setNomAadhaarFront({ url: nom.aadhaarFrontUrl || '', publicId: nom.aadhaarFrontPublicId || '' });
+      setNomAadhaarBack({ url: nom.aadhaarBackUrl || '', publicId: nom.aadhaarBackPublicId || '' });
+      setNomPanNumber(nom.panNumber || '');
+      setNomPanCard({ url: nom.panCardUrl || '', publicId: nom.panCardPublicId || '' });
+
+      setAcceptedTerms(Boolean(draft?.acceptedTerms));
+
+      if (draft?.emailVerified && draft?.verifiedEmail) {
+        setVerifiedEmail(draft.verifiedEmail);
+        setEmailVerificationToken(serverEmailToken || '');
+        setOtpInfoMsg('Email verified in your saved application.');
+      } else {
+        setVerifiedEmail('');
+        setEmailVerificationToken('');
       }
+
+      const targetStep = Number(draft?.currentStep) === 2 ? 2 : 1;
+      setStep(targetStep);
+      const p10 = getPhone10(sub.phone || draft?.phoneRaw || fallbackPhone);
+      setResumedNotice(
+        `Welcome back! Resumed your pending application for +91 ${p10} at Step ${targetStep} of 2 (${draft?.stoppedAtStage || 'Pending Progress'}).`
+      );
+    },
+    []
+  );
+
+  const saveDraftNow = useCallback(
+    async (overrides = {}) => {
+      const payload = buildDraftPayload(overrides);
+      const p10 = getPhone10(payload.phone);
+      if (!p10 || step >= 3) return;
+      const hash = JSON.stringify({ ...payload, phone10: p10, eventAction: undefined });
+      lastSavedHashRef.current = hash;
+      try {
+        await gullakService.saveEnrollDraft(payload);
+        setDraftSavedHint(true);
+      } catch {
+        // Silent background save failure; next edit retries
+      }
+    },
+    [buildDraftPayload, step]
+  );
+
+  // Hydrate or create initial draft when modal opens
+  useEffect(() => {
+    if (!isOpen) {
+      checkedPhoneRef.current = '';
+      lastSavedHashRef.current = '';
+      if (saveTimerRef.current) clearTimeout(saveTimerRef.current);
+      return;
     }
-  }, [isOpen, initialAmount, initialPhone, user]);
+
+    let cancelled = false;
+    const seedAmount = initialAmount || 5000;
+    const seedPhone = initialPhone || user?.phone || '';
+    const seedPhone10 = getPhone10(seedPhone);
+
+    setErrorMsg('');
+    setEnrolledPlan(null);
+    setResumedNotice('');
+    setDraftSavedHint(false);
+    resetFormFields(seedPhone, seedAmount);
+
+    if (user && !seedPhone10) {
+      setFullName(user.name || '');
+      setEmail(user.email || '');
+      setSubPanNumber(user.panNumber || '');
+    }
+
+    if (seedPhone10) {
+      isHydratingRef.current = true;
+      setCheckingDraft(true);
+      gullakService
+        .getEnrollDraft(seedPhone10)
+        .then((res) => {
+          if (cancelled) return;
+          checkedPhoneRef.current = seedPhone10;
+          if (res?.found && res?.draft) {
+            applyDraftToForm(res.draft, res.emailVerificationToken || '', seedPhone, seedAmount);
+            lastSavedHashRef.current = '';
+          } else {
+            if (user) {
+              setFullName(user.name || '');
+              setEmail(user.email || '');
+              setSubPanNumber(user.panNumber || '');
+            }
+            // Immediately capture initial phone + amount in Admin even if stopped right after clicking Start Now
+            gullakService
+              .saveEnrollDraft({
+                phone: seedPhone,
+                monthlyAmount: Number(seedAmount) || minAmt,
+                dueDayOfMonth: autoDueDay,
+                currentStep: 1,
+                eventAction: 'Opened Enrollment Form (Step 1)',
+                subscriberDetails: {
+                  fullName: user?.name || '',
+                  phone: seedPhone,
+                  email: (user?.email || '').toLowerCase(),
+                  panNumber: user?.panNumber || '',
+                  isResidentIndian: true,
+                },
+              })
+              .then(() => setDraftSavedHint(true))
+              .catch(() => {});
+          }
+        })
+        .catch(() => {
+          if (!cancelled) checkedPhoneRef.current = seedPhone10;
+        })
+        .finally(() => {
+          if (!cancelled) {
+            setCheckingDraft(false);
+            setTimeout(() => {
+              isHydratingRef.current = false;
+            }, 50);
+          }
+        });
+    }
+
+    return () => {
+      cancelled = true;
+    };
+  }, [isOpen, initialAmount, initialPhone, user, minAmt, autoDueDay, resetFormFields, applyDraftToForm]);
+
+  // Also check & resume automatically if user types an existing 10-digit phone inside Step 1
+  const currentPhone10 = getPhone10(phone);
+  useEffect(() => {
+    if (!isOpen || step >= 3 || isHydratingRef.current) return;
+    if (!currentPhone10 || currentPhone10 === checkedPhoneRef.current) return;
+
+    let cancelled = false;
+    isHydratingRef.current = true;
+    setCheckingDraft(true);
+
+    gullakService
+      .getEnrollDraft(currentPhone10)
+      .then((res) => {
+        if (cancelled) return;
+        checkedPhoneRef.current = currentPhone10;
+        if (res?.found && res?.draft) {
+          applyDraftToForm(res.draft, res.emailVerificationToken || '', phone, monthlyAmount);
+        }
+      })
+      .catch(() => {
+        if (!cancelled) checkedPhoneRef.current = currentPhone10;
+      })
+      .finally(() => {
+        if (!cancelled) {
+          setCheckingDraft(false);
+          setTimeout(() => {
+            isHydratingRef.current = false;
+          }, 50);
+        }
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [isOpen, step, currentPhone10, phone, monthlyAmount, applyDraftToForm]);
+
+  // Debounced auto-save of every mid-step field
+  useEffect(() => {
+    if (!isOpen || step >= 3 || isHydratingRef.current || checkingDraft) return;
+    const payload = buildDraftPayload();
+    latestPayloadRef.current = payload;
+    const p10 = getPhone10(payload.phone);
+    if (!p10 || checkedPhoneRef.current !== p10) return;
+
+    const hash = JSON.stringify({ ...payload, phone10: p10 });
+    if (hash === lastSavedHashRef.current) return;
+
+    if (saveTimerRef.current) clearTimeout(saveTimerRef.current);
+    saveTimerRef.current = setTimeout(() => {
+      lastSavedHashRef.current = hash;
+      gullakService
+        .saveEnrollDraft(payload)
+        .then(() => setDraftSavedHint(true))
+        .catch(() => {});
+    }, 600);
+
+    return () => {
+      if (saveTimerRef.current) clearTimeout(saveTimerRef.current);
+    };
+  }, [isOpen, step, checkingDraft, buildDraftPayload]);
+
+  // Flush draft via fetch keepalive if user closes or navigates away abruptly
+  useEffect(() => {
+    if (!isOpen || step >= 3) return undefined;
+    const handleBeforeUnload = () => {
+      const payload = latestPayloadRef.current;
+      const p10 = getPhone10(payload?.phone);
+      if (!p10 || checkedPhoneRef.current !== p10) return;
+      try {
+        fetch(`${api.defaults.baseURL}/gullak/enroll/draft`, {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ ...payload, eventAction: `Left Page / Closed Tab at Step ${step}` }),
+          credentials: 'include',
+          keepalive: true,
+        });
+      } catch {
+        // ignore unload flush failures
+      }
+    };
+    window.addEventListener('beforeunload', handleBeforeUnload);
+    return () => window.removeEventListener('beforeunload', handleBeforeUnload);
+  }, [isOpen, step]);
 
   // Live Gullak ID preview matching GULLAK-XXXX-AAAAA-MMMMMM
   const gullakIdPreview = useMemo(() => {
@@ -242,6 +617,37 @@ export const GullakEnrollModal = ({
   }, [fullName, phone]);
 
   if (!isOpen) return null;
+
+  const handleCloseModal = () => {
+    if (step < 3 && getPhone10(phone) && checkedPhoneRef.current === getPhone10(phone)) {
+      if (saveTimerRef.current) clearTimeout(saveTimerRef.current);
+      saveDraftNow({ eventAction: `Closed / Cancelled Popup at Step ${step}` });
+    }
+    onClose();
+  };
+
+  const handleStartFreshForPhone = async () => {
+    const keepPhone = phone;
+    const keepAmt = monthlyAmount;
+    resetFormFields(keepPhone, keepAmt);
+    setResumedNotice('');
+    setErrorMsg('');
+    if (getPhone10(keepPhone)) {
+      try {
+        await gullakService.saveEnrollDraft({
+          phone: keepPhone,
+          monthlyAmount: Number(keepAmt) || minAmt,
+          dueDayOfMonth: autoDueDay,
+          currentStep: 1,
+          subscriberDetails: { phone: keepPhone, isResidentIndian: true },
+          nomineeDetails: { relationship: 'Spouse', sameAsSubscriberAddress: true },
+          acceptedTerms: false,
+        });
+      } catch {
+        // ignore
+      }
+    }
+  };
 
   const cleanSubEmail = email.trim().toLowerCase();
   const isEmailAlreadyVerified =
@@ -264,6 +670,9 @@ export const GullakEnrollModal = ({
       setEmailOtpSent(true);
       setOtpCooldown(30);
       setOtpInfoMsg(res.message || `6-digit OTP sent to ${cleanSubEmail}`);
+      if (getPhone10(phone)) {
+        saveDraftNow({ eventAction: 'Requested Email OTP (Step 1)' });
+      }
     } catch (err) {
       setErrorMsg(err.response?.data?.message || 'Unable to send Email OTP.');
     } finally {
@@ -282,12 +691,18 @@ export const GullakEnrollModal = ({
       const res = await gullakService.verifyEnrollEmailOtp({
         email: cleanSubEmail,
         otp: emailOtpInput.trim(),
+        phone: phone.trim(),
       });
-      setVerifiedEmail(res.verifiedEmail || cleanSubEmail);
-      setEmailVerificationToken(res.emailVerificationToken || '');
+      const token = res.emailVerificationToken || '';
+      const vEmail = res.verifiedEmail || cleanSubEmail;
+      setVerifiedEmail(vEmail);
+      setEmailVerificationToken(token);
       setEmailOtpSent(false);
       setEmailOtpInput('');
       setOtpInfoMsg('Email verified successfully!');
+      if (getPhone10(phone)) {
+        saveDraftNow({ emailVerificationToken: token, eventAction: 'Verified Email OTP (Step 1)' });
+      }
     } catch (err) {
       setErrorMsg(err.response?.data?.message || 'Invalid or expired Email OTP.');
     } finally {
@@ -357,6 +772,17 @@ export const GullakEnrollModal = ({
       const res = await uploadService.uploadImage(file, 'bl-jewels/gullak-kyc');
       if (res?.url) {
         setter({ url: res.url, publicId: res.publicId || '' });
+        const overrideMap = {
+          sub_aadhaar_front: { subAadhaarFrontUrl: res.url, subAadhaarFrontPublicId: res.publicId || '', eventAction: 'Uploaded Subscriber Aadhaar Front' },
+          sub_aadhaar_back: { subAadhaarBackUrl: res.url, subAadhaarBackPublicId: res.publicId || '', eventAction: 'Uploaded Subscriber Aadhaar Back' },
+          sub_pan: { subPanCardUrl: res.url, subPanCardPublicId: res.publicId || '', eventAction: 'Uploaded Subscriber PAN Card' },
+          nom_aadhaar_front: { nomAadhaarFrontUrl: res.url, nomAadhaarFrontPublicId: res.publicId || '', eventAction: 'Uploaded Nominee Aadhaar Front' },
+          nom_aadhaar_back: { nomAadhaarBackUrl: res.url, nomAadhaarBackPublicId: res.publicId || '', eventAction: 'Uploaded Nominee Aadhaar Back' },
+          nom_pan: { nomPanCardUrl: res.url, nomPanCardPublicId: res.publicId || '', eventAction: 'Uploaded Nominee PAN Card' },
+        };
+        if (getPhone10(phone) && overrideMap[fieldKey]) {
+          saveDraftNow(overrideMap[fieldKey]);
+        }
       }
     } catch (err) {
       setErrorMsg(err.response?.data?.message || 'Document upload failed. Please try a clear JPG/PNG/PDF.');
@@ -504,12 +930,42 @@ export const GullakEnrollModal = ({
           </div>
           <button
             type="button"
-            onClick={onClose}
+            onClick={handleCloseModal}
             className="p-1.5 rounded-lg text-stone-400 hover:text-stone-800 hover:bg-stone-100 cursor-pointer"
           >
             <X size={18} />
           </button>
         </div>
+
+        {checkingDraft && (
+          <div className="p-3 bg-amber-50 border border-amber-200 rounded-xl text-xs text-amber-900 font-medium flex items-center gap-2">
+            <RotateCw size={14} className="animate-spin text-[#930303] shrink-0" />
+            <span>Checking for saved enrollment progress on this mobile number...</span>
+          </div>
+        )}
+
+        {resumedNotice && step < 3 && (
+          <div className="p-3.5 bg-emerald-50 border border-emerald-200 rounded-xl text-xs text-emerald-900 flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2 font-medium">
+              <CheckCircle2 size={15} className="text-emerald-700 shrink-0" />
+              <span>{resumedNotice}</span>
+            </div>
+            <button
+              type="button"
+              onClick={handleStartFreshForPhone}
+              className="text-[11px] font-bold text-[#930303] underline hover:text-[#7A0303] cursor-pointer shrink-0"
+            >
+              Start Fresh
+            </button>
+          </div>
+        )}
+
+        {draftSavedHint && step < 3 && getPhone10(phone) && !checkingDraft && (
+          <div className="flex items-center justify-between px-3 py-1.5 rounded-lg bg-stone-50 border border-stone-200/80 text-[10.5px] text-stone-500">
+            <span>Progress auto-saved for +91 {getPhone10(phone)} — you can resume anytime from this number.</span>
+            <span className="font-semibold text-emerald-700">✓ Saved</span>
+          </div>
+        )}
 
         {errorMsg && (
           <div className="p-3 bg-red-50 border border-red-200 rounded-xl text-xs text-red-700 font-medium">
@@ -766,14 +1222,19 @@ export const GullakEnrollModal = ({
             <div className="flex justify-between pt-2">
               <button
                 type="button"
-                onClick={onClose}
+                onClick={handleCloseModal}
                 className="px-4 py-2 border border-stone-200 rounded-xl font-semibold text-stone-700 cursor-pointer"
               >
                 Cancel
               </button>
               <button
                 type="button"
-                onClick={() => validateSubscriberStep() && setStep(2)}
+                onClick={() => {
+                  if (validateSubscriberStep()) {
+                    setStep(2);
+                    saveDraftNow({ currentStep: 2, eventAction: 'Proceeded to Step 2 (Nominee KYC)' });
+                  }
+                }}
                 className="px-6 py-2.5 bg-[#930303] hover:bg-[#7A0303] text-white rounded-xl font-bold flex items-center gap-1.5 cursor-pointer"
               >
                 <span>Next: Nominee KYC &amp; Address</span>
@@ -996,7 +1457,10 @@ export const GullakEnrollModal = ({
             <div className="flex justify-between pt-2">
               <button
                 type="button"
-                onClick={() => setStep(1)}
+                onClick={() => {
+                  setStep(1);
+                  saveDraftNow({ currentStep: 1, eventAction: 'Stepped Back (Step 2 → Step 1)' });
+                }}
                 className="px-4 py-2 border border-stone-200 rounded-xl font-semibold text-stone-700 flex items-center gap-1 cursor-pointer"
               >
                 <ArrowLeft size={14} /> Back

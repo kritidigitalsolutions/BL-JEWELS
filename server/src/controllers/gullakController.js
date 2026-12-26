@@ -2,6 +2,7 @@ import Razorpay from 'razorpay';
 import crypto from 'node:crypto';
 import jwt from 'jsonwebtoken';
 import GullakPlan from '../models/GullakPlan.js';
+import GullakDraft from '../models/GullakDraft.js';
 import GullakConfig from '../models/GullakConfig.js';
 import GullakVoucher from '../models/GullakVoucher.js';
 import DeletedRecordTrace from '../models/DeletedRecordTrace.js';
@@ -68,6 +69,68 @@ const formatSafeUser = (user) => ({
 const normalizeAadhaar = (val = '') => String(val || '').replace(/\D/g, '');
 const normalizePan = (val = '') => String(val || '').toUpperCase().replace(/\s+/g, '');
 const normalizePincode = (val = '') => String(val || '').replace(/\D/g, '');
+const normalizePhone10 = (val = '') => {
+  const digits = String(val || '').replace(/\D/g, '');
+  return digits.length >= 10 ? digits.slice(-10) : '';
+};
+
+const computeDraftStoppedStage = (draft = {}) => {
+  const stepNum = Number(draft.currentStep) >= 2 ? 2 : 1;
+  const sub = draft.subscriberDetails || {};
+  const nom = draft.nomineeDetails || {};
+
+  if (stepNum === 2) {
+    const nomDocsCount = [nom.aadhaarFrontUrl, nom.aadhaarBackUrl, nom.panCardUrl].filter(Boolean).length;
+    const nomAddr = nom.address || {};
+    const nomAddrFilled = Boolean(
+      nom.sameAsSubscriberAddress ||
+        (nomAddr.addressLine && nomAddr.city && nomAddr.state && nomAddr.pincode)
+    );
+    if (nomDocsCount === 3 && nom.name && nom.phone && draft.acceptedTerms) {
+      return { stage: 'Step 2: Ready to Submit KYC', dropOffPoint: 'step2_ready' };
+    }
+    if (nomDocsCount > 0) {
+      return { stage: `Step 2: Nominee Docs (${nomDocsCount}/3 uploaded)`, dropOffPoint: 'step2_nominee_kyc' };
+    }
+    if (nom.name && nom.phone && nomAddrFilled) {
+      return { stage: 'Step 2: Nominee Address Filled • KYC Docs Pending', dropOffPoint: 'step2_nominee_kyc' };
+    }
+    if (nom.name || nom.phone) {
+      return { stage: 'Step 2: Nominee Info Started', dropOffPoint: 'step2_nominee_info' };
+    }
+    return { stage: 'Step 2: Reached Nominee Step (Pending)', dropOffPoint: 'step2_nominee_info' };
+  }
+
+  const subDocsCount = [sub.aadhaarFrontUrl, sub.aadhaarBackUrl, sub.panCardUrl].filter(Boolean).length;
+  const subAddr = sub.address || {};
+  const subAddrFilled = Boolean(subAddr.addressLine && subAddr.city && subAddr.state && subAddr.pincode);
+  if (subDocsCount === 3 && subAddrFilled && draft.emailVerified) {
+    return { stage: 'Step 1: Subscriber KYC Ready • Next Step Pending', dropOffPoint: 'step1_kyc_docs' };
+  }
+  if (subDocsCount > 0) {
+    return { stage: `Step 1: Subscriber Docs (${subDocsCount}/3 uploaded)`, dropOffPoint: 'step1_kyc_docs' };
+  }
+  if (subAddrFilled) {
+    return { stage: 'Step 1: Residential Address Filled • KYC Docs Pending', dropOffPoint: 'step1_address' };
+  }
+  if (draft.emailVerified) {
+    return { stage: 'Step 1: Email Verified • Address & KYC Pending', dropOffPoint: 'step1_address' };
+  }
+  if (sub.email) {
+    return { stage: 'Step 1: Email OTP Pending', dropOffPoint: 'step1_email_otp' };
+  }
+  if (sub.fullName) {
+    return { stage: 'Step 1: Basic Info Entered', dropOffPoint: 'step1_mobile' };
+  }
+  return { stage: 'Step 1: Started with Mobile Number', dropOffPoint: 'step1_mobile' };
+};
+
+const getMemoryDrafts = () => {
+  if (!Array.isArray(memoryStore.gullakDrafts)) {
+    memoryStore.gullakDrafts = [];
+  }
+  return memoryStore.gullakDrafts;
+};
 
 const getRazorpayInstance = () => {
   const key_id = process.env.RAZORPAY_KEY_ID;
@@ -638,11 +701,283 @@ export const verifyGullakEmailOtp = async (req, res) => {
       { expiresIn: '45m' }
     );
 
+    const phoneDigits = normalizePhone10(req.body?.phone);
+    if (phoneDigits) {
+      if (getDbStatus()) {
+        await GullakDraft.updateOne(
+          { phoneDigits },
+          {
+            $set: {
+              emailVerified: true,
+              verifiedEmail: cleanEmail,
+              'subscriberDetails.email': cleanEmail,
+              lastActivityAt: new Date(),
+            },
+          }
+        ).catch(() => {});
+      } else {
+        const memDraft = getMemoryDrafts().find((d) => d.phoneDigits === phoneDigits);
+        if (memDraft) {
+          memDraft.emailVerified = true;
+          memDraft.verifiedEmail = cleanEmail;
+          memDraft.subscriberDetails = { ...(memDraft.subscriberDetails || {}), email: cleanEmail };
+          memDraft.lastActivityAt = new Date().toISOString();
+        }
+      }
+    }
+
     return res.json({
       success: true,
       verifiedEmail: cleanEmail,
       emailVerificationToken,
       message: `Email ${cleanEmail} verified successfully!`,
+    });
+  } catch (error) {
+    return res.status(500).json({ success: false, message: error.message });
+  }
+};
+
+/**
+ * GET /api/v1/gullak/enroll/draft?phone=9876543210
+ * Looks up any in-progress / abandoned Shagun Gullak enrollment by 10-digit mobile number
+ * so the user can resume seamlessly from the exact pending step they stopped at.
+ */
+export const getGullakEnrollDraft = async (req, res) => {
+  try {
+    const phoneDigits = normalizePhone10(req.query?.phone);
+    if (!phoneDigits) {
+      return res.json({ success: true, found: false, draft: null });
+    }
+
+    let draft = null;
+    if (getDbStatus()) {
+      draft = await GullakDraft.findOne({ phoneDigits }).lean();
+    } else {
+      draft = getMemoryDrafts().find((d) => d.phoneDigits === phoneDigits) || null;
+    }
+
+    if (!draft) {
+      return res.json({ success: true, found: false, draft: null });
+    }
+
+    const subEmail = String(draft.subscriberDetails?.email || '').trim().toLowerCase();
+    let emailVerificationToken = '';
+    if (draft.emailVerified && draft.verifiedEmail && draft.verifiedEmail === subEmail) {
+      emailVerificationToken = jwt.sign(
+        { email: subEmail, purpose: 'gullak_enroll' },
+        getJwtSecret(),
+        { expiresIn: '45m' }
+      );
+    }
+
+    return res.json({
+      success: true,
+      found: true,
+      draft,
+      emailVerificationToken,
+    });
+  } catch (error) {
+    return res.status(500).json({ success: false, message: error.message });
+  }
+};
+
+/**
+ * PUT /api/v1/gullak/enroll/draft
+ * Auto-saves mid-step Shagun Gullak enrollment progress keyed by 10-digit mobile number
+ * so Admin immediately sees incomplete signups and users can resume from the pending step.
+ */
+export const upsertGullakEnrollDraft = async (req, res) => {
+  try {
+    const body = req.body || {};
+    const rawPhone = String(body.phone || body.subscriberDetails?.phone || '').trim();
+    const phoneDigits = normalizePhone10(rawPhone);
+
+    if (!phoneDigits) {
+      return res.status(400).json({
+        success: false,
+        message: 'Valid 10-digit mobile number is required to save enrollment progress.',
+      });
+    }
+
+    const rawSub = body.subscriberDetails || {};
+    const rawNom = body.nomineeDetails || {};
+    const cleanEmail = String(rawSub.email || '').trim().toLowerCase();
+    const suppliedToken = String(body.emailVerificationToken || '').trim();
+
+    let existing = null;
+    if (getDbStatus()) {
+      existing = await GullakDraft.findOne({ phoneDigits }).lean();
+    } else {
+      existing = getMemoryDrafts().find((d) => d.phoneDigits === phoneDigits) || null;
+    }
+
+    // Determine verified email state securely on the server
+    let emailVerified = false;
+    let verifiedEmail = '';
+
+    if (cleanEmail) {
+      if (req.user?._id && String(req.user.email || '').toLowerCase() === cleanEmail) {
+        emailVerified = true;
+        verifiedEmail = cleanEmail;
+      } else if (suppliedToken) {
+        try {
+          const decoded = jwt.verify(suppliedToken, getJwtSecret());
+          if (decoded?.purpose === 'gullak_enroll' && String(decoded?.email || '').toLowerCase() === cleanEmail) {
+            emailVerified = true;
+            verifiedEmail = cleanEmail;
+          }
+        } catch {
+          // ignore expired/invalid token
+        }
+      } else if (existing?.emailVerified && String(existing.verifiedEmail || '').toLowerCase() === cleanEmail) {
+        emailVerified = true;
+        verifiedEmail = cleanEmail;
+      }
+    }
+
+    const subAddressRaw = rawSub.address || {};
+    const nomAddressRaw = rawNom.address || {};
+    const currentStep = Number(body.currentStep) >= 2 ? 2 : 1;
+    const parsedAmt = Number(body.monthlyAmount);
+    const monthlyAmount = Number.isFinite(parsedAmt) && parsedAmt >= 100 ? parsedAmt : existing?.monthlyAmount || 5000;
+    const parsedDueDay = Number(body.dueDayOfMonth);
+    const dueDayOfMonth =
+      Number.isFinite(parsedDueDay) && parsedDueDay >= 1 && parsedDueDay <= 28
+        ? parsedDueDay
+        : existing?.dueDayOfMonth || Math.min(28, Math.max(1, new Date().getDate()));
+
+    const subscriberDetails = {
+      fullName: String(rawSub.fullName || '').trim(),
+      phone: String(rawSub.phone || rawPhone).trim(),
+      email: cleanEmail,
+      dob: String(rawSub.dob || '').trim(),
+      isResidentIndian: rawSub.isResidentIndian !== undefined ? Boolean(rawSub.isResidentIndian) : true,
+      panNumber: normalizePan(rawSub.panNumber),
+      panCardUrl: String(rawSub.panCardUrl || '').trim(),
+      panCardPublicId: String(rawSub.panCardPublicId || '').trim(),
+      aadhaarNumber: normalizeAadhaar(rawSub.aadhaarNumber),
+      aadhaarFrontUrl: String(rawSub.aadhaarFrontUrl || '').trim(),
+      aadhaarFrontPublicId: String(rawSub.aadhaarFrontPublicId || '').trim(),
+      aadhaarBackUrl: String(rawSub.aadhaarBackUrl || '').trim(),
+      aadhaarBackPublicId: String(rawSub.aadhaarBackPublicId || '').trim(),
+      address: {
+        addressLine: String(subAddressRaw.addressLine || '').trim(),
+        city: String(subAddressRaw.city || '').trim(),
+        state: String(subAddressRaw.state || '').trim(),
+        pincode: normalizePincode(subAddressRaw.pincode),
+      },
+    };
+
+    const nomineeDetails = {
+      name: String(rawNom.name || '').trim(),
+      relationship: String(rawNom.relationship || 'Spouse').trim(),
+      phone: String(rawNom.phone || '').trim(),
+      email: String(rawNom.email || '').trim().toLowerCase(),
+      dob: String(rawNom.dob || '').trim(),
+      sameAsSubscriberAddress:
+        rawNom.sameAsSubscriberAddress !== undefined ? Boolean(rawNom.sameAsSubscriberAddress) : true,
+      panNumber: normalizePan(rawNom.panNumber),
+      panCardUrl: String(rawNom.panCardUrl || '').trim(),
+      panCardPublicId: String(rawNom.panCardPublicId || '').trim(),
+      aadhaarNumber: normalizeAadhaar(rawNom.aadhaarNumber),
+      aadhaarFrontUrl: String(rawNom.aadhaarFrontUrl || '').trim(),
+      aadhaarFrontPublicId: String(rawNom.aadhaarFrontPublicId || '').trim(),
+      aadhaarBackUrl: String(rawNom.aadhaarBackUrl || '').trim(),
+      aadhaarBackPublicId: String(rawNom.aadhaarBackPublicId || '').trim(),
+      address: {
+        addressLine: String(nomAddressRaw.addressLine || '').trim(),
+        city: String(nomAddressRaw.city || '').trim(),
+        state: String(nomAddressRaw.state || '').trim(),
+        pincode: normalizePincode(nomAddressRaw.pincode),
+      },
+    };
+
+    const acceptedTerms = Boolean(body.acceptedTerms);
+    const { stage: stoppedAtStage, dropOffPoint: baseDropOffPoint } = computeDraftStoppedStage({
+      currentStep,
+      emailVerified,
+      subscriberDetails,
+      nomineeDetails,
+      acceptedTerms,
+    });
+
+    const maxStepReached = Math.max(Number(existing?.maxStepReached || 1), currentStep);
+    const explicitAction = String(body.eventAction || '').trim();
+    const isSteppingBack =
+      explicitAction.toLowerCase().includes('stepped back') ||
+      (Number(existing?.currentStep || 1) === 2 && currentStep === 1);
+    const stepBackCount = Number(existing?.stepBackCount || 0) + (isSteppingBack ? 1 : 0);
+    const dropOffPoint =
+      maxStepReached === 2 && currentStep === 1 ? 'stepped_back_from_step2' : baseDropOffPoint;
+
+    const now = new Date();
+    const resolvedAction = explicitAction || existing?.lastAction || stoppedAtStage;
+    const prevTimeline = Array.isArray(existing?.stepTimeline) ? existing.stepTimeline.slice(-14) : [];
+    const lastEntry = prevTimeline[prevTimeline.length - 1];
+    const shouldAppendTimeline =
+      !lastEntry ||
+      lastEntry.action !== resolvedAction ||
+      Number(lastEntry.step) !== currentStep ||
+      lastEntry.stage !== stoppedAtStage;
+
+    const stepTimeline = shouldAppendTimeline
+      ? [
+          ...prevTimeline,
+          {
+            action: resolvedAction,
+            step: currentStep,
+            stage: stoppedAtStage,
+            at: now,
+          },
+        ]
+      : prevTimeline;
+
+    const updatePayload = {
+      phoneDigits,
+      phoneRaw: rawPhone || phoneDigits,
+      monthlyAmount,
+      dueDayOfMonth,
+      currentStep,
+      maxStepReached,
+      stepBackCount,
+      stoppedAtStage,
+      dropOffPoint,
+      lastAction: resolvedAction,
+      stepTimeline,
+      user: req.user?._id || existing?.user || null,
+      emailVerified,
+      verifiedEmail,
+      subscriberDetails,
+      nomineeDetails,
+      acceptedTerms,
+      adminViewed: false,
+      lastActivityAt: now,
+    };
+
+    let savedDraft = null;
+    if (getDbStatus()) {
+      savedDraft = await GullakDraft.findOneAndUpdate(
+        { phoneDigits },
+        { $set: updatePayload },
+        { upsert: true, new: true, setDefaultsOnInsert: true }
+      ).lean();
+    } else {
+      const memList = getMemoryDrafts();
+      const idx = memList.findIndex((d) => d.phoneDigits === phoneDigits);
+      const record = {
+        _id: existing?._id || `draft_${phoneDigits}`,
+        ...updatePayload,
+        createdAt: existing?.createdAt || now.toISOString(),
+        updatedAt: now.toISOString(),
+      };
+      if (idx >= 0) memList[idx] = record;
+      else memList.unshift(record);
+      savedDraft = record;
+    }
+
+    return res.json({
+      success: true,
+      draft: savedDraft,
     });
   } catch (error) {
     return res.status(500).json({ success: false, message: error.message });
@@ -692,30 +1027,42 @@ export const enrollGullakPlan = async (req, res) => {
       return res.status(400).json({ success: false, message: 'Subscriber must be 18 years or older to enroll.' });
     }
 
-    // Verify ownership via authenticated session matching email OR signed Email OTP token (no mobile OTP)
+    // Verify ownership via authenticated session matching email OR signed Email OTP token OR verified draft
     const loggedInWithSameEmail =
       Boolean(req.user?._id) && String(req.user.email || '').toLowerCase() === email;
+    const enrollPhoneDigits = normalizePhone10(phone);
 
     if (!loggedInWithSameEmail) {
-      if (!emailVerificationToken) {
+      let verifiedByDraft = false;
+      if (!emailVerificationToken && enrollPhoneDigits) {
+        const draftCheck = await GullakDraft.findOne({ phoneDigits: enrollPhoneDigits }).lean();
+        if (draftCheck?.emailVerified && String(draftCheck.verifiedEmail || '').toLowerCase() === email) {
+          verifiedByDraft = true;
+        }
+      }
+
+      if (!emailVerificationToken && !verifiedByDraft) {
         return res.status(400).json({
           success: false,
           message: 'Please verify your Email Address via OTP before submitting your Shagun Gullak KYC.',
         });
       }
-      try {
-        const decoded = jwt.verify(emailVerificationToken, getJwtSecret());
-        if (decoded?.purpose !== 'gullak_enroll' || String(decoded?.email || '').toLowerCase() !== email) {
+
+      if (emailVerificationToken) {
+        try {
+          const decoded = jwt.verify(emailVerificationToken, getJwtSecret());
+          if (decoded?.purpose !== 'gullak_enroll' || String(decoded?.email || '').toLowerCase() !== email) {
+            return res.status(400).json({
+              success: false,
+              message: 'Email verification mismatch. Please verify your email OTP again.',
+            });
+          }
+        } catch {
           return res.status(400).json({
             success: false,
-            message: 'Email verification mismatch. Please verify your email OTP again.',
+            message: 'Email verification session expired. Please verify your Email OTP again.',
           });
         }
-      } catch {
-        return res.status(400).json({
-          success: false,
-          message: 'Email verification session expired. Please verify your Email OTP again.',
-        });
       }
     }
 
@@ -911,6 +1258,11 @@ export const enrollGullakPlan = async (req, res) => {
 
       recalculateGullakLedger(doc, config);
       await doc.save(session ? { session } : undefined);
+      if (enrollPhoneDigits) {
+        const draftDel = GullakDraft.deleteOne({ phoneDigits: enrollPhoneDigits });
+        if (session) await draftDel.session(session);
+        else await draftDel;
+      }
       createdPlan = doc;
     });
 
@@ -1340,8 +1692,12 @@ export const getAdminGullakOverview = async (req, res) => {
       return res.json({ success: true, stats: {}, notifications: [] });
     }
     const config = await getOrCreateGullakConfig();
-    const allPlans = await GullakPlan.find().sort({ createdAt: -1 });
-    const traceCount = await DeletedRecordTrace.countDocuments();
+    const [allPlans, traceCount, incompleteDraftsCount, unviewedDraftsCount] = await Promise.all([
+      GullakPlan.find().sort({ createdAt: -1 }),
+      DeletedRecordTrace.countDocuments(),
+      GullakDraft.countDocuments(),
+      GullakDraft.countDocuments({ adminViewed: false }),
+    ]);
 
     const now = new Date();
     const reminderWindowMs = Number(config.reminderDaysBefore || 5) * 24 * 60 * 60 * 1000;
@@ -1424,6 +1780,8 @@ export const getAdminGullakOverview = async (req, res) => {
         dueSoonCount,
         totalCollected,
         traceCount,
+        incompleteDraftsCount,
+        unviewedDraftsCount,
       },
       notifications,
       config,
@@ -1486,9 +1844,115 @@ export const getAdminGullakPlanById = async (req, res) => {
 export const markAllGullakViewed = async (req, res) => {
   try {
     if (getDbStatus()) {
-      await GullakPlan.updateMany({ adminViewed: { $ne: true } }, { $set: { adminViewed: true } });
+      await Promise.all([
+        GullakPlan.updateMany({ adminViewed: { $ne: true } }, { $set: { adminViewed: true } }),
+        GullakDraft.updateMany({ adminViewed: { $ne: true } }, { $set: { adminViewed: true } }),
+      ]);
+    } else {
+      getMemoryDrafts().forEach((d) => {
+        d.adminViewed = true;
+      });
     }
     return res.json({ success: true });
+  } catch (error) {
+    return res.status(500).json({ success: false, message: error.message });
+  }
+};
+
+export const getAdminGullakDrafts = async (req, res) => {
+  try {
+    const search = String(req.query?.search || '').trim();
+    const dropOffFilter = String(req.query?.dropOffPoint || '').trim();
+
+    let allDrafts = [];
+    if (!getDbStatus()) {
+      allDrafts = getMemoryDrafts();
+    } else {
+      allDrafts = await GullakDraft.find().sort({ lastActivityAt: -1 }).lean();
+    }
+
+    const funnelCounts = {
+      total: allDrafts.length,
+      step1_mobile: 0,
+      step1_email_otp: 0,
+      step1_address: 0,
+      step1_kyc_docs: 0,
+      step2_nominee_info: 0,
+      step2_nominee_kyc: 0,
+      step2_ready: 0,
+      stepped_back_from_step2: 0,
+    };
+
+    for (const d of allDrafts) {
+      const key = d.dropOffPoint || 'step1_mobile';
+      if (Object.prototype.hasOwnProperty.call(funnelCounts, key)) {
+        funnelCounts[key] += 1;
+      }
+    }
+
+    let drafts = allDrafts;
+    if (dropOffFilter && dropOffFilter !== 'all') {
+      drafts = drafts.filter((d) => (d.dropOffPoint || 'step1_mobile') === dropOffFilter);
+    }
+    if (search) {
+      const q = search.toLowerCase();
+      drafts = drafts.filter(
+        (d) =>
+          String(d.phoneDigits || '').includes(q) ||
+          String(d.phoneRaw || '').toLowerCase().includes(q) ||
+          String(d.subscriberDetails?.fullName || '').toLowerCase().includes(q) ||
+          String(d.subscriberDetails?.email || '').toLowerCase().includes(q) ||
+          String(d.nomineeDetails?.name || '').toLowerCase().includes(q) ||
+          String(d.stoppedAtStage || '').toLowerCase().includes(q) ||
+          String(d.lastAction || '').toLowerCase().includes(q)
+      );
+    }
+
+    return res.json({ success: true, drafts, funnelCounts });
+  } catch (error) {
+    return res.status(500).json({ success: false, message: error.message });
+  }
+};
+
+export const getAdminGullakDraftById = async (req, res) => {
+  try {
+    if (!getDbStatus()) {
+      const draft = getMemoryDrafts().find((d) => String(d._id) === String(req.params.id));
+      if (!draft) return res.status(404).json({ success: false, message: 'Pending signup draft not found.' });
+      draft.adminViewed = true;
+      return res.json({ success: true, draft });
+    }
+
+    const draft = await GullakDraft.findById(req.params.id);
+    if (!draft) return res.status(404).json({ success: false, message: 'Pending signup draft not found.' });
+    if (draft.adminViewed === false) {
+      draft.adminViewed = true;
+      await draft.save();
+    }
+    return res.json({ success: true, draft });
+  } catch (error) {
+    return res.status(500).json({ success: false, message: error.message });
+  }
+};
+
+export const deleteAdminGullakDraft = async (req, res) => {
+  try {
+    if (!getDbStatus()) {
+      const list = getMemoryDrafts();
+      const idx = list.findIndex((d) => String(d._id) === String(req.params.id));
+      if (idx < 0) return res.status(404).json({ success: false, message: 'Pending signup draft not found.' });
+      list.splice(idx, 1);
+      return res.json({ success: true, message: 'Pending enrollment draft removed.' });
+    }
+
+    const deleted = await GullakDraft.findByIdAndDelete(req.params.id);
+    if (!deleted) {
+      return res.status(404).json({ success: false, message: 'Pending signup draft not found.' });
+    }
+    return res.json({
+      success: true,
+      message: `Pending enrollment for +91 ${deleted.phoneDigits} removed.`,
+    });
   } catch (error) {
     return res.status(500).json({ success: false, message: error.message });
   }

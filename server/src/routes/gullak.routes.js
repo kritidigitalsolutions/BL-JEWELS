@@ -7,6 +7,8 @@ import {
   verifyInstallmentPayment,
   sendGullakEmailOtp,
   verifyGullakEmailOtp,
+  getGullakEnrollDraft,
+  upsertGullakEnrollDraft,
   initEnrollmentPayment,
   enrollGullakPlan,
   getMyGullakPlans,
@@ -17,6 +19,9 @@ import {
   getAdminGullakPlans,
   getAdminGullakPlanById,
   markAllGullakViewed,
+  getAdminGullakDrafts,
+  getAdminGullakDraftById,
+  deleteAdminGullakDraft,
   verifyAdminGullakKyc,
   updateAdminGullakDueDay,
   recordAdminGullakPayment,
@@ -58,6 +63,8 @@ router.post('/pay/verify', optionalAuth, verifyInstallmentPayment);
 router.get('/cron/tick', cronOrAdminAuth, triggerGullakCronSweep);
 
 // Customer & Guest Email-OTP Enrollment endpoints (No mobile OTP required)
+router.get('/enroll/draft', lookupLimiter, optionalAuth, getGullakEnrollDraft);
+router.put('/enroll/draft', optionalAuth, upsertGullakEnrollDraft);
 router.post('/enroll/send-email-otp', lookupLimiter, sendGullakEmailOtp);
 router.post('/enroll/verify-email-otp', lookupLimiter, verifyGullakEmailOtp);
 router.post('/enroll/init-payment', optionalAuth, initEnrollmentPayment);
@@ -72,6 +79,9 @@ router.get('/admin/overview', protect, adminOnly, getAdminGullakOverview);
 router.get('/admin/plans', protect, adminOnly, getAdminGullakPlans);
 router.post('/admin/plans/mark-all-viewed', protect, adminOnly, markAllGullakViewed);
 router.get('/admin/plans/:id', protect, adminOnly, getAdminGullakPlanById);
+router.get('/admin/drafts', protect, adminOnly, getAdminGullakDrafts);
+router.get('/admin/drafts/:id', protect, adminOnly, getAdminGullakDraftById);
+router.delete('/admin/drafts/:id', protect, adminOnly, deleteAdminGullakDraft);
 router.patch('/admin/plans/:id/kyc', protect, adminOnly, verifyAdminGullakKyc);
 router.patch('/admin/plans/:id/due-date', protect, adminOnly, updateAdminGullakDueDay);
 router.post('/admin/plans/:id/record-payment', protect, adminOnly, recordAdminGullakPayment);

@@ -981,10 +981,11 @@ export const getAdminSidebarBadges = async (req, res) => {
       const Subscriber = (await import('../models/Subscriber.js')).default;
       const Review = (await import('../models/Review.js')).default;
       const GullakPlan = (await import('../models/GullakPlan.js')).default;
+      const GullakDraft = (await import('../models/GullakDraft.js')).default;
 
       const fiveDaysAhead = new Date(Date.now() + 5 * 24 * 60 * 60 * 1000);
 
-      const [ordersPending, customersNew, ticketsUnviewed, subsUnviewed, verifications, unapprovedReviews, gullakCount] =
+      const [ordersPending, customersNew, ticketsUnviewed, subsUnviewed, verifications, unapprovedReviews, gullakCount, gullakDraftCount] =
         await Promise.all([
           Order.countDocuments({
             adminViewed: false,
@@ -1022,6 +1023,7 @@ export const getAdminSidebarBadges = async (req, res) => {
               },
             ],
           }).catch(() => 0),
+          GullakDraft.countDocuments({ adminViewed: false }).catch(() => 0),
         ]);
 
       unviewedOrders = ordersPending;
@@ -1030,7 +1032,7 @@ export const getAdminSidebarBadges = async (req, res) => {
       unviewedSubscribers = subsUnviewed;
       pendingVerification = verifications;
       pendingReviews = unapprovedReviews;
-      gullakAlerts = gullakCount;
+      gullakAlerts = gullakCount + gullakDraftCount;
     } else {
       unviewedOrders = (memoryStore.orders || []).filter((o) => o.adminViewed === false).length;
       unviewedCustomers = (memoryStore.users || []).filter(
@@ -1046,7 +1048,7 @@ export const getAdminSidebarBadges = async (req, res) => {
         (o) => o.payment?.status === 'verification_pending'
       ).length;
       pendingReviews = 0;
-      gullakAlerts = 0;
+      gullakAlerts = (memoryStore.gullakDrafts || []).filter((d) => d.adminViewed === false).length;
     }
 
     return res.json({

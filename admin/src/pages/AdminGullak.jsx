@@ -24,6 +24,11 @@ import {
   ExternalLink,
   FileText,
   ZoomIn,
+  Download,
+  Phone,
+  MessageCircle,
+  Mail,
+  Undo2,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { gullakService, uploadService } from '../services/api';
@@ -102,6 +107,12 @@ export const AdminGullak = () => {
   const [stats, setStats] = useState({});
   const [notifications, setNotifications] = useState([]);
   const [plans, setPlans] = useState([]);
+  const [drafts, setDrafts] = useState([]);
+  const [funnelCounts, setFunnelCounts] = useState({});
+  const [draftSearch, setDraftSearch] = useState('');
+  const [dropOffFilter, setDropOffFilter] = useState('all');
+  const [selectedDraft, setSelectedDraft] = useState(null);
+  const [deleteDraftModal, setDeleteDraftModal] = useState({ open: false, draft: null });
   const [traces, setTraces] = useState([]);
   const [config, setConfig] = useState(null);
 
@@ -143,9 +154,10 @@ export const AdminGullak = () => {
   const loadAll = async () => {
     setLoading(true);
     try {
-      const [overviewRes, plansRes, tracesRes] = await Promise.all([
+      const [overviewRes, plansRes, draftsRes, tracesRes] = await Promise.all([
         gullakService.getOverview(),
         gullakService.getPlans({ status: statusFilter, kycStatus: kycFilter, search }),
+        gullakService.getDrafts(),
         gullakService.getTraces(),
       ]);
       setStats(overviewRes?.stats || {});
@@ -155,6 +167,8 @@ export const AdminGullak = () => {
         setCmsDraft((prev) => prev || overviewRes.config);
       }
       setPlans(plansRes?.plans || []);
+      setDrafts(draftsRes?.drafts || []);
+      setFunnelCounts(draftsRes?.funnelCounts || {});
       setTraces(tracesRes?.traces || []);
     } catch (err) {
       toast.error(err.response?.data?.message || 'Failed to load Shagun Gullak data.');
@@ -169,7 +183,7 @@ export const AdminGullak = () => {
 
   useEffect(() => {
     const tabParam = searchParams.get('tab');
-    if (tabParam && ['plans', 'reminders', 'cms', 'traces'].includes(tabParam)) {
+    if (tabParam && ['plans', 'drafts', 'reminders', 'cms', 'traces'].includes(tabParam)) {
       setActiveTab(tabParam);
     } else if (!tabParam) {
       setActiveTab('plans');
@@ -194,6 +208,39 @@ export const AdminGullak = () => {
       toast.error('Could not load Gullak details.');
     } finally {
       setPlanLoading(false);
+    }
+  };
+
+  const openDraftDetail = async (draft) => {
+    setSelectedDraft(draft);
+    if (draft?.adminViewed === false) {
+      try {
+        const res = await gullakService.getDraftById(draft._id);
+        if (res?.draft) {
+          setSelectedDraft(res.draft);
+          setDrafts((prev) => prev.map((d) => (d._id === res.draft._id ? res.draft : d)));
+          window.dispatchEvent(new CustomEvent('bl-badges-refresh'));
+        }
+      } catch {
+        // ignore mark-viewed error
+      }
+    }
+  };
+
+  const confirmDeleteDraft = async () => {
+    if (!deleteDraftModal.draft) return;
+    setBusy(true);
+    try {
+      const res = await gullakService.deleteDraft(deleteDraftModal.draft._id);
+      toast.success(res.message || 'Pending signup draft removed.');
+      if (selectedDraft?._id === deleteDraftModal.draft._id) setSelectedDraft(null);
+      setDeleteDraftModal({ open: false, draft: null });
+      loadAll();
+      window.dispatchEvent(new CustomEvent('bl-badges-refresh'));
+    } catch (err) {
+      toast.error(err.response?.data?.message || 'Failed to delete draft.');
+    } finally {
+      setBusy(false);
     }
   };
 
@@ -627,6 +674,87 @@ export const AdminGullak = () => {
     );
   }, [plans, search]);
 
+  const filteredDrafts = useMemo(() => {
+    const q = draftSearch.trim().toLowerCase();
+    return drafts.filter((d) => {
+      if (dropOffFilter !== 'all' && (d.dropOffPoint || 'step1_mobile') !== dropOffFilter) {
+        return false;
+      }
+      if (!q) return true;
+      return (
+        String(d.phoneDigits || '').includes(q) ||
+        String(d.phoneRaw || '').toLowerCase().includes(q) ||
+        String(d.subscriberDetails?.fullName || '').toLowerCase().includes(q) ||
+        String(d.subscriberDetails?.email || '').toLowerCase().includes(q) ||
+        String(d.nomineeDetails?.name || '').toLowerCase().includes(q) ||
+        String(d.stoppedAtStage || '').toLowerCase().includes(q) ||
+        String(d.lastAction || '').toLowerCase().includes(q)
+      );
+    });
+  }, [drafts, draftSearch, dropOffFilter]);
+
+  const exportMarketingCsv = () => {
+    if (filteredDrafts.length === 0) {
+      toast.error('No pending drop-off leads to export.');
+      return;
+    }
+    const esc = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
+    const headers = [
+      'Mobile (+91)',
+      'Applicant Name',
+      'Email',
+      'Email OTP Verified',
+      'Monthly Plan (INR)',
+      'Current Step',
+      'Max Step Reached',
+      'Stepped Back Count',
+      'Drop-Off Stage',
+      'Last User Action',
+      'City',
+      'State',
+      'Nominee Name',
+      'Last Activity (IST)',
+    ];
+    const rows = filteredDrafts.map((d) => {
+      const sub = d.subscriberDetails || {};
+      const nom = d.nomineeDetails || {};
+      return [
+        `+91 ${d.phoneDigits || ''}`,
+        sub.fullName || '',
+        sub.email || '',
+        d.emailVerified ? 'Yes' : 'No',
+        d.monthlyAmount || 5000,
+        `Step ${d.currentStep || 1}`,
+        `Step ${d.maxStepReached || d.currentStep || 1}`,
+        d.stepBackCount || 0,
+        d.stoppedAtStage || '',
+        d.lastAction || '',
+        sub.address?.city || '',
+        sub.address?.state || '',
+        nom.name || '',
+        d.lastActivityAt ? new Date(d.lastActivityAt).toLocaleString('en-IN') : '',
+      ]
+        .map(esc)
+        .join(',');
+    });
+    const csvContent = '\uFEFF' + [headers.map(esc).join(','), ...rows].join('\n');
+    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `shagun-gullak-dropoffs-${new Date().toISOString().slice(0, 10)}.csv`;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    URL.revokeObjectURL(url);
+    toast.success(`Exported ${filteredDrafts.length} marketing lead(s) to CSV.`);
+  };
+
+  const unviewedDraftsCount = useMemo(
+    () => drafts.filter((d) => d.adminViewed === false).length,
+    [drafts]
+  );
+
   return (
     <div className="space-y-6">
       {/* Header */}
@@ -683,11 +811,19 @@ export const AdminGullak = () => {
       </div>
 
       {/* KPI Metrics */}
-      <div className="grid grid-cols-2 lg:grid-cols-5 gap-3.5">
+      <div className="grid grid-cols-2 lg:grid-cols-6 gap-3.5">
         <div className="bg-white p-4 rounded-2xl border border-stone-200">
           <p className="text-[11px] font-medium text-stone-500">Active Gullaks</p>
           <p className="text-2xl font-bold text-stone-900 mt-1">{stats.totalActive || 0}</p>
           <p className="text-[10px] text-emerald-600 mt-0.5">{stats.totalPlans || 0} total enrolled</p>
+        </div>
+        <div
+          onClick={() => switchTab('drafts')}
+          className="bg-white p-4 rounded-2xl border border-amber-200 hover:border-[#930303] cursor-pointer transition-colors"
+        >
+          <p className="text-[11px] font-medium text-amber-800">Pending Signups</p>
+          <p className="text-2xl font-bold text-amber-700 mt-1">{stats.incompleteDraftsCount ?? drafts.length}</p>
+          <p className="text-[10px] text-stone-500 mt-0.5">Stopped mid-step • Resume ready</p>
         </div>
         <div className="bg-white p-4 rounded-2xl border border-stone-200">
           <p className="text-[11px] font-medium text-stone-500">Total Deposited</p>
@@ -715,10 +851,16 @@ export const AdminGullak = () => {
       <div className="flex flex-wrap gap-2 bg-white p-2 rounded-2xl border border-stone-200">
         {[
           { id: 'plans', label: `Subscriptions (${plans.length})`, icon: GullakIcon },
+          {
+            id: 'drafts',
+            label: `Pending Signups (${drafts.length})`,
+            icon: Clock,
+            badge: unviewedDraftsCount,
+          },
           { id: 'reminders', label: `Payment Reminders & Bell (${notifications.length})`, icon: Bell },
           { id: 'cms', label: 'Banner, Calculator & Rules CMS', icon: Settings },
           { id: 'traces', label: `60-Day Trace Vault (${traces.length})`, icon: History },
-        ].map(({ id, label, icon: Icon }) => (
+        ].map(({ id, label, icon: Icon, badge }) => (
           <button
             key={id}
             type="button"
@@ -731,6 +873,15 @@ export const AdminGullak = () => {
           >
             <Icon size={15} />
             <span>{label}</span>
+            {badge > 0 && (
+              <span
+                className={`px-1.5 py-0.5 rounded-full text-[9px] font-black ${
+                  activeTab === id ? 'bg-white text-[#930303]' : 'bg-red-600 text-white'
+                }`}
+              >
+                {badge} NEW
+              </span>
+            )}
           </button>
         ))}
       </div>
@@ -738,6 +889,23 @@ export const AdminGullak = () => {
       {/* TAB 1: SUBSCRIPTIONS LIST */}
       {activeTab === 'plans' && (
         <div className="space-y-4">
+          {drafts.length > 0 && (
+            <div className="p-3.5 rounded-2xl bg-amber-50 border border-amber-200 flex flex-wrap items-center justify-between gap-2 text-xs">
+              <div className="flex items-center gap-2 text-amber-950 font-medium">
+                <Clock size={15} className="text-amber-700 shrink-0" />
+                <span>
+                  <strong>{drafts.length} Pending Signup(s)</strong> stopped mid-step during Shagun Gullak enrollment (data saved &amp; auto-resumes by mobile number).
+                </span>
+              </div>
+              <button
+                type="button"
+                onClick={() => switchTab('drafts')}
+                className="px-3.5 py-1.5 bg-[#930303] hover:bg-[#7A0303] text-white rounded-xl font-bold text-[11px] cursor-pointer"
+              >
+                View Pending Signups ({drafts.length}) →
+              </button>
+            </div>
+          )}
           <div className="bg-white p-4 rounded-2xl border border-stone-200 flex flex-col md:flex-row items-center justify-between gap-3">
             <div className="relative w-full md:w-80">
               <Search className="w-4 h-4 text-stone-400 absolute left-3 top-1/2 -translate-y-1/2" />
@@ -908,7 +1076,238 @@ export const AdminGullak = () => {
         </div>
       )}
 
-      {/* TAB 2: PAYMENT REMINDERS & BELL ALERTS */}
+      {/* TAB 2: PENDING / INCOMPLETE ENROLLMENTS (STOPPED MID-STEP) */}
+      {activeTab === 'drafts' && (
+        <div className="space-y-4">
+          {/* Marketing Drop-Off Funnel Filter Cards */}
+          <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-2.5">
+            {[
+              { id: 'all', label: 'All Drop-Offs', count: drafts.length, tone: 'border-stone-200 text-stone-800' },
+              { id: 'stepped_back_from_step2', label: 'Stepped Back (2→1)', count: funnelCounts.stepped_back_from_step2 || 0, tone: 'border-rose-200 text-rose-800' },
+              { id: 'step1_mobile', label: 'Mobile / Basic', count: funnelCounts.step1_mobile || 0, tone: 'border-amber-200 text-amber-800' },
+              { id: 'step1_email_otp', label: 'Email OTP Pending', count: funnelCounts.step1_email_otp || 0, tone: 'border-amber-200 text-amber-800' },
+              { id: 'step1_address', label: 'Address Stage', count: funnelCounts.step1_address || 0, tone: 'border-orange-200 text-orange-800' },
+              { id: 'step1_kyc_docs', label: 'Subscriber Docs', count: funnelCounts.step1_kyc_docs || 0, tone: 'border-blue-200 text-blue-800' },
+              { id: 'step2_nominee_info', label: 'Step 2: Nominee', count: (funnelCounts.step2_nominee_info || 0) + (funnelCounts.step2_nominee_kyc || 0) + (funnelCounts.step2_ready || 0), tone: 'border-purple-200 text-purple-800' },
+            ].map((item) => {
+              const isSelected = dropOffFilter === item.id;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => setDropOffFilter(item.id)}
+                  className={`p-3 rounded-2xl border text-left transition-all cursor-pointer ${
+                    isSelected
+                      ? 'bg-[#930303] text-white border-[#930303] shadow-xs'
+                      : `bg-white ${item.tone} hover:border-[#930303]`
+                  }`}
+                >
+                  <div className={`text-[10px] font-semibold truncate ${isSelected ? 'text-white/85' : 'text-stone-500'}`}>
+                    {item.label}
+                  </div>
+                  <div className="text-lg font-bold mt-0.5">{item.count}</div>
+                </button>
+              );
+            })}
+          </div>
+
+          <div className="bg-white p-4 rounded-2xl border border-stone-200 flex flex-col md:flex-row items-center justify-between gap-3">
+            <div>
+              <h2 className="text-sm font-bold text-stone-900">
+                Drop-Off Leads &amp; Exact Step-Back Tracking ({filteredDrafts.length})
+              </h2>
+              <p className="text-[11px] text-stone-500 mt-0.5">
+                Track exactly which user started Shagun Gullak, where they stepped back or left, and contact them via Call / WhatsApp / Email or export CSV for marketing.
+              </p>
+            </div>
+            <div className="flex flex-wrap items-center gap-2 w-full md:w-auto">
+              <div className="relative flex-1 md:w-64">
+                <Search className="w-4 h-4 text-stone-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                <input
+                  type="text"
+                  placeholder="Search mobile, name, email, stage..."
+                  value={draftSearch}
+                  onChange={(e) => setDraftSearch(e.target.value)}
+                  className="w-full pl-9 pr-3 py-2 bg-stone-50 border border-stone-200 rounded-xl text-xs focus:outline-none focus:border-[#930303]"
+                />
+              </div>
+              <button
+                type="button"
+                onClick={exportMarketingCsv}
+                className="px-3.5 py-2 bg-emerald-700 hover:bg-emerald-800 text-white rounded-xl text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer shrink-0"
+              >
+                <Download size={13} />
+                <span>Export CSV</span>
+              </button>
+            </div>
+          </div>
+
+          <div className="bg-white rounded-2xl border border-stone-200 overflow-hidden">
+            {loading ? (
+              <div className="p-12 text-center text-xs text-stone-500">Loading pending enrollments...</div>
+            ) : filteredDrafts.length === 0 ? (
+              <div className="p-12 text-center text-xs text-stone-500">
+                No drop-off leads match this filter right now.
+              </div>
+            ) : (
+              <div className="overflow-x-auto">
+                <table className="w-full text-left text-xs">
+                  <thead className="bg-[#FAF7F2] text-stone-600 font-semibold uppercase tracking-wider text-[10px] border-b border-stone-200">
+                    <tr>
+                      <th className="py-3.5 px-4">Mobile &amp; Last Seen</th>
+                      <th className="py-3.5 px-4">User &amp; Contact</th>
+                      <th className="py-3.5 px-4">Plan</th>
+                      <th className="py-3.5 px-4">Kaha Se Step Back / Drop-Off Hua</th>
+                      <th className="py-3.5 px-4">Progress</th>
+                      <th className="py-3.5 px-4 text-right">Marketing &amp; Data</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-stone-100">
+                    {filteredDrafts.map((d) => {
+                      const sub = d.subscriberDetails || {};
+                      const nom = d.nomineeDetails || {};
+                      const subDocs = [sub.aadhaarFrontUrl, sub.aadhaarBackUrl, sub.panCardUrl].filter(Boolean).length;
+                      const nomDocs = [nom.aadhaarFrontUrl, nom.aadhaarBackUrl, nom.panCardUrl].filter(Boolean).length;
+                      const addrFilled = Boolean(sub.address?.addressLine && sub.address?.pincode);
+                      const steppedBackFrom2 = Number(d.maxStepReached || 1) === 2 && Number(d.currentStep || 1) === 1;
+                      const waText = encodeURIComponent(
+                        `Namaste ${sub.fullName || 'Patron'}, aapne BL Jewels Shagun Gullak (${formatINR(d.monthlyAmount)}/mo 10+1 plan) par apna enrollment start kiya tha jo ${d.stoppedAtStage || 'pending'} par ruka hai. Apna same number ${d.phoneDigits} daalkar wahin se resume kar sakte hain: https://bljewels.in/shagun-gullak`
+                      );
+                      return (
+                        <tr key={d._id} className="hover:bg-stone-50/70 transition-colors">
+                          <td className="py-3.5 px-4">
+                            <div className="flex items-center gap-1.5">
+                              <span className="font-mono font-bold text-[#930303]">+91 {d.phoneDigits}</span>
+                              {d.adminViewed === false && (
+                                <span className="px-1.5 py-0.5 text-[9px] font-black rounded bg-red-600 text-white">
+                                  NEW
+                                </span>
+                              )}
+                            </div>
+                            <div className="text-[10px] text-stone-400 mt-0.5">
+                              {d.lastActivityAt ? new Date(d.lastActivityAt).toLocaleString('en-IN') : formatDate(d.updatedAt)}
+                            </div>
+                          </td>
+                          <td className="py-3.5 px-4">
+                            <div className="font-semibold text-stone-900">{sub.fullName || 'Name not entered yet'}</div>
+                            <div className="text-[10px] text-stone-500 flex items-center gap-1.5 mt-0.5">
+                              <span>{sub.email || 'Email not entered'}</span>
+                              {d.emailVerified && (
+                                <span className="px-1.5 py-0.2 rounded bg-emerald-50 text-emerald-700 border border-emerald-200 font-bold text-[9px]">
+                                  OTP Verified
+                                </span>
+                              )}
+                            </div>
+                            {sub.address?.city && (
+                              <div className="text-[10px] text-stone-400 mt-0.5">
+                                {sub.address.city}{sub.address.state ? `, ${sub.address.state}` : ''}
+                              </div>
+                            )}
+                          </td>
+                          <td className="py-3.5 px-4 font-bold text-stone-900 whitespace-nowrap">
+                            {formatINR(d.monthlyAmount)}/mo
+                          </td>
+                          <td className="py-3.5 px-4">
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              <span
+                                className={`inline-block px-2 py-0.5 rounded-full text-[10px] font-bold uppercase border ${
+                                  steppedBackFrom2
+                                    ? 'bg-rose-50 text-rose-800 border-rose-200'
+                                    : d.currentStep === 2
+                                    ? 'bg-blue-50 text-blue-800 border-blue-200'
+                                    : 'bg-amber-50 text-amber-800 border-amber-200'
+                                }`}
+                              >
+                                {steppedBackFrom2 ? 'Stepped Back (2 → 1)' : `Step ${d.currentStep || 1} of 2`}
+                              </span>
+                              {d.stepBackCount > 0 && !steppedBackFrom2 && (
+                                <span className="px-1.5 py-0.5 rounded bg-rose-50 text-rose-700 border border-rose-200 text-[9px] font-bold inline-flex items-center gap-0.5">
+                                  <Undo2 size={9} /> {d.stepBackCount}x Back
+                                </span>
+                              )}
+                            </div>
+                            <div className="text-[10.5px] text-stone-800 mt-1 font-semibold">
+                              {d.stoppedAtStage || 'In Progress'}
+                            </div>
+                            {d.lastAction && (
+                              <div className="text-[10px] text-stone-500 mt-0.5">
+                                Last action: <span className="font-medium text-stone-700">{d.lastAction}</span>
+                              </div>
+                            )}
+                          </td>
+                          <td className="py-3.5 px-4">
+                            <div className="flex flex-wrap gap-1 text-[9.5px]">
+                              <span className={`px-1.5 py-0.5 rounded border ${d.emailVerified ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : 'bg-stone-50 text-stone-400 border-stone-200'}`}>
+                                OTP {d.emailVerified ? '✓' : '—'}
+                              </span>
+                              <span className={`px-1.5 py-0.5 rounded border ${addrFilled ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : 'bg-stone-50 text-stone-400 border-stone-200'}`}>
+                                Addr {addrFilled ? '✓' : '—'}
+                              </span>
+                              <span className={`px-1.5 py-0.5 rounded border ${subDocs === 3 ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : subDocs > 0 ? 'bg-amber-50 text-amber-800 border-amber-200' : 'bg-stone-50 text-stone-400 border-stone-200'}`}>
+                                Sub {subDocs}/3
+                              </span>
+                              <span className={`px-1.5 py-0.5 rounded border ${nomDocs === 3 ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : nomDocs > 0 ? 'bg-amber-50 text-amber-800 border-amber-200' : 'bg-stone-50 text-stone-400 border-stone-200'}`}>
+                                Nom {nomDocs}/3
+                              </span>
+                            </div>
+                          </td>
+                          <td className="py-3.5 px-4 text-right">
+                            <div className="inline-flex items-center gap-1">
+                              <a
+                                href={`tel:+91${d.phoneDigits}`}
+                                title="Call User"
+                                className="p-1.5 text-stone-600 hover:text-stone-900 hover:bg-stone-100 rounded-lg"
+                              >
+                                <Phone size={13} />
+                              </a>
+                              <a
+                                href={`https://wa.me/91${d.phoneDigits}?text=${waText}`}
+                                target="_blank"
+                                rel="noreferrer"
+                                title="WhatsApp Follow-Up"
+                                className="p-1.5 text-emerald-700 hover:bg-emerald-50 rounded-lg"
+                              >
+                                <MessageCircle size={13} />
+                              </a>
+                              {sub.email && (
+                                <a
+                                  href={`mailto:${sub.email}?subject=${encodeURIComponent('Complete Your BL Jewels Shagun Gullak 10+1 Plan')}`}
+                                  title="Email Follow-Up"
+                                  className="p-1.5 text-blue-700 hover:bg-blue-50 rounded-lg"
+                                >
+                                  <Mail size={13} />
+                                </a>
+                              )}
+                              <button
+                                type="button"
+                                onClick={() => openDraftDetail(d)}
+                                className="px-2.5 py-1.5 bg-[#930303] hover:bg-[#7A0303] text-white rounded-lg font-semibold inline-flex items-center gap-1 cursor-pointer ml-0.5"
+                              >
+                                <Eye size={12} />
+                                <span>Details</span>
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => setDeleteDraftModal({ open: true, draft: d })}
+                                title="Delete Pending Signup"
+                                className="p-1.5 text-stone-400 hover:text-red-700 hover:bg-red-50 rounded-lg cursor-pointer"
+                              >
+                                <Trash2 size={14} />
+                              </button>
+                            </div>
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* TAB 3: PAYMENT REMINDERS & BELL ALERTS */}
       {activeTab === 'reminders' && (
         <div className="bg-white rounded-2xl border border-stone-200 p-5 sm:p-6 space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-3 border-b border-stone-200 pb-4">
@@ -2041,6 +2440,276 @@ export const AdminGullak = () => {
                 >
                   <Trash2 size={14} />
                   <span>{busy ? 'Purging...' : 'Yes, Permanently Delete'}</span>
+                </button>
+              </div>
+            </div>
+          </div>,
+          document.body
+        )}
+
+      {/* PENDING DRAFT DETAIL MODAL */}
+      {selectedDraft &&
+        createPortal(
+          <div
+            className="fixed inset-0 z-[9999] flex items-center justify-center p-3 sm:p-5 bg-black/65 backdrop-blur-xs overflow-y-auto"
+            onClick={() => setSelectedDraft(null)}
+          >
+            <div
+              onClick={(e) => e.stopPropagation()}
+              className="bg-white rounded-2xl max-w-4xl w-full p-5 sm:p-6 max-h-[92vh] overflow-y-auto space-y-5 shadow-2xl border border-stone-200 my-auto text-xs"
+            >
+              <div className="flex items-start justify-between border-b border-stone-200 pb-4">
+                <div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="font-mono font-bold text-base text-[#930303]">
+                      +91 {selectedDraft.phoneDigits}
+                    </span>
+                    <span
+                      className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase border ${
+                        selectedDraft.currentStep === 2
+                          ? 'bg-blue-50 text-blue-800 border-blue-200'
+                          : 'bg-amber-50 text-amber-800 border-amber-200'
+                      }`}
+                    >
+                      Pending at Step {selectedDraft.currentStep || 1} of 2
+                    </span>
+                    <span className="px-2.5 py-0.5 rounded-full bg-stone-100 text-stone-700 border border-stone-200 text-[10px] font-semibold">
+                      {selectedDraft.stoppedAtStage}
+                    </span>
+                  </div>
+                  <p className="text-[11px] text-stone-500 mt-1">
+                    Chosen Plan: <strong>{formatINR(selectedDraft.monthlyAmount)}/month</strong> &bull; Last Activity:{' '}
+                    {selectedDraft.lastActivityAt
+                      ? new Date(selectedDraft.lastActivityAt).toLocaleString('en-IN')
+                      : formatDate(selectedDraft.updatedAt)}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setSelectedDraft(null)}
+                  className="p-1.5 rounded-lg text-stone-400 hover:text-stone-800 hover:bg-stone-100 cursor-pointer"
+                >
+                  <X size={18} />
+                </button>
+              </div>
+
+              <div className="p-3.5 rounded-xl bg-amber-50/80 border border-amber-200 text-amber-950 text-[11px] flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <Clock size={15} className="text-amber-700 shrink-0" />
+                  <span>
+                    <strong>Drop-Off Point:</strong> {selectedDraft.lastAction || selectedDraft.stoppedAtStage}
+                    {Number(selectedDraft.maxStepReached || 1) === 2 && Number(selectedDraft.currentStep || 1) === 1
+                      ? ' • User reached Step 2 and stepped back to Step 1!'
+                      : ` • Resumes directly at Step ${selectedDraft.currentStep || 1} for +91 ${selectedDraft.phoneDigits}`}
+                  </span>
+                </div>
+                <div className="flex items-center gap-1.5">
+                  <a
+                    href={`tel:+91${selectedDraft.phoneDigits}`}
+                    className="px-2.5 py-1 bg-white border border-stone-200 rounded-lg font-semibold text-stone-800 inline-flex items-center gap-1"
+                  >
+                    <Phone size={11} /> Call
+                  </a>
+                  <a
+                    href={`https://wa.me/91${selectedDraft.phoneDigits}?text=${encodeURIComponent(
+                      `Namaste ${selectedDraft.subscriberDetails?.fullName || 'Patron'}, aapne BL Jewels Shagun Gullak (${formatINR(selectedDraft.monthlyAmount)}/mo) par enrollment start kiya tha. Apna mobile number ${selectedDraft.phoneDigits} daalkar wahin se resume kar sakte hain: https://bljewels.in/shagun-gullak`
+                    )}`}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="px-2.5 py-1 bg-emerald-700 text-white rounded-lg font-semibold inline-flex items-center gap-1"
+                  >
+                    <MessageCircle size={11} /> WhatsApp
+                  </a>
+                </div>
+              </div>
+
+              {Array.isArray(selectedDraft.stepTimeline) && selectedDraft.stepTimeline.length > 0 && (
+                <div className="p-3.5 rounded-xl bg-stone-50 border border-stone-200 space-y-2">
+                  <p className="font-bold text-stone-800 text-[11px] uppercase tracking-wider">
+                    Step-by-Step Drop-Off Journey ({selectedDraft.stepTimeline.length} events)
+                  </p>
+                  <div className="flex flex-wrap gap-2">
+                    {selectedDraft.stepTimeline.map((ev, idx) => (
+                      <div
+                        key={idx}
+                        className={`px-2.5 py-1.5 rounded-lg border text-[10.5px] ${
+                          String(ev.action || '').toLowerCase().includes('stepped back') ||
+                          String(ev.action || '').toLowerCase().includes('closed') ||
+                          String(ev.action || '').toLowerCase().includes('left')
+                            ? 'bg-rose-50 border-rose-200 text-rose-900'
+                            : 'bg-white border-stone-200 text-stone-700'
+                        }`}
+                      >
+                        <div className="font-bold">
+                          #{idx + 1} • Step {ev.step}: {ev.action}
+                        </div>
+                        <div className="text-[9.5px] text-stone-500">
+                          {ev.stage} &bull; {ev.at ? new Date(ev.at).toLocaleString('en-IN') : ''}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {(() => {
+                const sub = selectedDraft.subscriberDetails || {};
+                const nom = selectedDraft.nomineeDetails || {};
+                return (
+                  <div className="grid md:grid-cols-2 gap-4">
+                    {/* Subscriber Draft Card */}
+                    <div className="p-4 rounded-xl bg-[#FAF7F2] border border-stone-200 space-y-2">
+                      <div className="flex items-center justify-between">
+                        <span className="font-bold text-stone-900">Subscriber Data Entered</span>
+                        <span
+                          className={`px-2 py-0.5 rounded-full text-[10px] font-bold uppercase border ${
+                            selectedDraft.emailVerified
+                              ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                              : 'bg-amber-50 text-amber-800 border-amber-200'
+                          }`}
+                        >
+                          {selectedDraft.emailVerified ? 'Email OTP Verified' : 'Email Not Verified'}
+                        </span>
+                      </div>
+                      <p><strong>Full Name:</strong> {sub.fullName || '—'}</p>
+                      <p><strong>Mobile:</strong> {sub.phone || selectedDraft.phoneRaw || selectedDraft.phoneDigits}</p>
+                      <p><strong>Email:</strong> {sub.email || '—'}</p>
+                      <p><strong>DOB:</strong> {sub.dob || '—'} &bull; <strong>Resident Indian:</strong> {sub.isResidentIndian ? 'Yes' : 'No'}</p>
+                      <p>
+                        <strong>Aadhaar No.:</strong>{' '}
+                        <span className="font-mono">{sub.aadhaarNumber || 'Not entered'}</span> &bull;{' '}
+                        <strong>PAN No.:</strong>{' '}
+                        <span className="font-mono">{sub.panNumber || 'Not entered'}</span>
+                      </p>
+                      <p>
+                        <strong>Address:</strong>{' '}
+                        {sub.address?.addressLine
+                          ? `${sub.address.addressLine}, ${sub.address.city}, ${sub.address.state} — ${sub.address.pincode}`
+                          : 'Not filled yet'}
+                      </p>
+
+                      {(sub.aadhaarFrontUrl || sub.aadhaarBackUrl || sub.panCardUrl) && (
+                        <div className="grid grid-cols-3 gap-2 pt-2">
+                          <KycDocThumb label="Aadhaar Front" url={sub.aadhaarFrontUrl} onPreview={setPreviewDoc} />
+                          <KycDocThumb label="Aadhaar Back" url={sub.aadhaarBackUrl} onPreview={setPreviewDoc} />
+                          <KycDocThumb label="PAN Card" url={sub.panCardUrl} onPreview={setPreviewDoc} />
+                        </div>
+                      )}
+                    </div>
+
+                    {/* Nominee Draft Card */}
+                    <div className="p-4 rounded-xl bg-[#FAF7F2] border border-stone-200 space-y-2">
+                      <div className="flex items-center justify-between">
+                        <span className="font-bold text-stone-900">Nominee Data Entered</span>
+                        <span className="px-2 py-0.5 rounded-full bg-white border border-stone-200 text-[10px] font-semibold text-stone-600">
+                          {selectedDraft.acceptedTerms ? 'T&C Accepted' : 'T&C Pending'}
+                        </span>
+                      </div>
+                      <p><strong>Nominee Name:</strong> {nom.name || 'Not entered yet'}</p>
+                      <p><strong>Relationship:</strong> {nom.relationship || '—'}</p>
+                      <p>
+                        <strong>Contact:</strong> {nom.phone || '—'}
+                        {nom.email ? ` • ${nom.email}` : ''}
+                      </p>
+                      <p><strong>Nominee DOB:</strong> {nom.dob || '—'}</p>
+                      <p>
+                        <strong>Nominee Aadhaar:</strong>{' '}
+                        <span className="font-mono">{nom.aadhaarNumber || 'Not entered'}</span> &bull;{' '}
+                        <strong>PAN:</strong>{' '}
+                        <span className="font-mono">{nom.panNumber || 'Not entered'}</span>
+                      </p>
+                      <p>
+                        <strong>Address:</strong>{' '}
+                        {nom.sameAsSubscriberAddress
+                          ? sub.address?.addressLine
+                            ? `Same as Subscriber (${sub.address.city || ''})`
+                            : 'Same as Subscriber (pending)'
+                          : nom.address?.addressLine
+                          ? `${nom.address.addressLine}, ${nom.address.city}, ${nom.address.state} — ${nom.address.pincode}`
+                          : 'Not filled yet'}
+                      </p>
+
+                      {(nom.aadhaarFrontUrl || nom.aadhaarBackUrl || nom.panCardUrl) && (
+                        <div className="grid grid-cols-3 gap-2 pt-2">
+                          <KycDocThumb label="Nominee Aadhaar Front" url={nom.aadhaarFrontUrl} onPreview={setPreviewDoc} />
+                          <KycDocThumb label="Nominee Aadhaar Back" url={nom.aadhaarBackUrl} onPreview={setPreviewDoc} />
+                          <KycDocThumb label="Nominee PAN Card" url={nom.panCardUrl} onPreview={setPreviewDoc} />
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                );
+              })()}
+
+              <div className="flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-stone-200">
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() => setDeleteDraftModal({ open: true, draft: selectedDraft })}
+                  className="px-4 py-2 bg-red-600 hover:bg-red-700 text-white rounded-xl text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
+                >
+                  <Trash2 size={13} /> Delete Pending Draft
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setSelectedDraft(null)}
+                  className="px-4 py-2 bg-stone-200 hover:bg-stone-300 text-stone-800 rounded-xl text-xs font-semibold cursor-pointer"
+                >
+                  Close
+                </button>
+              </div>
+            </div>
+          </div>,
+          document.body
+        )}
+
+      {/* BRANDED DELETE PENDING DRAFT CONFIRMATION MODAL */}
+      {deleteDraftModal.open && deleteDraftModal.draft &&
+        createPortal(
+          <div
+            className="fixed inset-0 z-[10015] flex items-center justify-center p-4 bg-black/75 backdrop-blur-xs"
+            onClick={() => !busy && setDeleteDraftModal({ open: false, draft: null })}
+          >
+            <div
+              onClick={(e) => e.stopPropagation()}
+              className="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl border border-red-200 space-y-4 text-xs"
+            >
+              <div className="flex items-start justify-between border-b border-stone-200 pb-3">
+                <div className="flex items-center gap-2 text-red-700">
+                  <ShieldAlert size={20} />
+                  <h3 className="text-base font-bold text-stone-900">Delete Pending Signup?</h3>
+                </div>
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() => setDeleteDraftModal({ open: false, draft: null })}
+                  className="p-1 text-stone-400 hover:text-stone-800 cursor-pointer"
+                >
+                  <X size={16} />
+                </button>
+              </div>
+              <p className="text-stone-700 leading-relaxed">
+                Delete saved pending enrollment for{' '}
+                <strong className="font-mono text-[#930303]">+91 {deleteDraftModal.draft.phoneDigits}</strong>{' '}
+                ({deleteDraftModal.draft.subscriberDetails?.fullName || 'Unnamed applicant'})? If deleted, the user will start fresh from Step 1 next time.
+              </p>
+              <div className="flex justify-end gap-2 pt-2">
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() => setDeleteDraftModal({ open: false, draft: null })}
+                  className="px-4 py-2 border border-stone-200 rounded-xl font-semibold text-stone-700 cursor-pointer"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={confirmDeleteDraft}
+                  className="px-5 py-2 bg-red-600 hover:bg-red-700 text-white rounded-xl font-bold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-60"
+                >
+                  <Trash2 size={14} />
+                  <span>{busy ? 'Deleting...' : 'Delete Draft'}</span>
                 </button>
               </div>
             </div>
