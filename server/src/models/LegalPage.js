@@ -40,7 +40,7 @@ const legalPageSchema = new mongoose.Schema(
 );
 
 // Auto-generate slug if not provided or updated
-legalPageSchema.pre('validate', function (next) {
+legalPageSchema.pre('validate', async function () {
   if (!this.slug && this.title) {
     this.slug = this.title
       .toLowerCase()
@@ -48,7 +48,6 @@ legalPageSchema.pre('validate', function (next) {
       .replace(/\s+/g, '-')
       .replace(/-+/g, '-');
   }
-  next();
 });
 
 const LegalPage = mongoose.model('LegalPage', legalPageSchema);

@@ -109,12 +109,11 @@ const orderSchema = new mongoose.Schema({
   cancelledAt: Date,
 }, { timestamps: true });
 
-orderSchema.pre('save', function(next) {
+orderSchema.pre('save', async function () {
   if (!this.orderNumber) {
     const randomSuffix = Math.floor(10000 + Math.random() * 90000);
     this.orderNumber = `BLJ-${new Date().getFullYear()}-${randomSuffix}`;
   }
-  next();
 });
 
 const Order = mongoose.model('Order', orderSchema);
