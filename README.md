@@ -3,9 +3,9 @@
 > *"Purity with Auspiciousness"* ✦ BIS 916 Hallmark Gold, Polki Jadau & Certified Diamond Jewellery
 
 A full-stack luxury jewellery e-commerce platform built with a **3-tier architecture**:
-- **Customer Storefront (`/client`)** — `https://bljewels.in` (Local: `http://localhost:5173`)
-- **Executive Admin Portal (`/admin`)** — `https://admin.bljewels.in` (Local: `http://localhost:5174`)
-- **Backend REST API (`/server`)** — `https://server.bljewels.in` (Local: `http://localhost:5000`)
+- **Customer Storefront (`/client`)** — `https://bljewels.in`
+- **Executive Admin Portal (`/admin`)** — `https://admin.bljewels.in`
+- **Backend REST API (`/server`)** — `https://server.bljewels.in`
 
 ---
 
@@ -59,51 +59,3 @@ A full-stack luxury jewellery e-commerce platform built with a **3-tier architec
 | `/api/v1/banners`, `/coupons`, `/offers` | Homepage banners, festive popups & promo codes |
 | `/api/v1/blogs`, `/reviews`, `/tickets`, `/legal`, `/subscribers` | Editorial journal, customer reviews, support desk, legal CMS & newsletter |
 | `/api/v1/settings`, `/users`, `/upload`, `/ai` | Store settings, user vault, Cloudinary media uploads & AI search/copy helpers |
-
----
-
-## ✦ Local Development Setup
-
-### Prerequisites
-- Node.js `22.x` (or `>= 20.x`)
-- MongoDB Atlas URI (falls back gracefully to in-memory storage when `MONGO_URI` is unset for local testing)
-
-### 1. Backend Server (`/server`)
-```bash
-cd server
-npm install
-# Configure server/.env (see server/.env.example)
-npm run dev
-# Runs on http://localhost:5000 (Health: http://localhost:5000/api/v1/health)
-```
-
-### 2. Customer Storefront (`/client`)
-```bash
-cd client
-npm install
-npm run dev
-# Runs on http://localhost:5173
-```
-
-### 3. Executive Admin Portal (`/admin`)
-```bash
-cd admin
-npm install
-npm run dev
-# Runs on http://localhost:5174
-```
-
-### 4. Production Build Checks
-```bash
-npm --prefix server run build   # node --check src/server.js
-npm --prefix client run build   # vite build -> client/dist
-npm --prefix admin run build    # vite build -> admin/dist
-```
-
----
-
-## ✦ Hosting & Deployment Layout
-
-- **Storefront (`bljewels.in`)**: Root `client`, Framework `Vite`, Build `npm run build`, Output `dist`
-- **Admin Portal (`admin.bljewels.in`)**: Root `admin`, Framework `Vite`, Build `npm run build`, Output `dist`
-- **API Backend (`server.bljewels.in`)**: Root `server`, Framework `Express`, Node `22.x`, Entry `src/server.js`, Start `npm start`, Build `npm run build`
