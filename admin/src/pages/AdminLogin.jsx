@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import { useNavigate, useLocation } from 'react-router-dom';
-import { ShieldCheck, ArrowRight, Eye, EyeOff, KeyRound, Mail, Lock, X, CheckCircle2, RotateCw, Zap, Sparkles } from 'lucide-react';
+import { ShieldCheck, ArrowRight, Eye, EyeOff, KeyRound, Mail, Lock, X, CheckCircle2, RotateCw } from 'lucide-react';
 import { useAuthStore } from '../store/authStore';
 import { authService, getStorefrontUrl } from '../services/api';
 import Lightfall from '../components/Lightfall';
@@ -60,18 +60,6 @@ export const AdminLogin = () => {
     e.preventDefault();
     setErrorMsg('');
     const res = await login(email, password);
-    if (res.success) {
-      navigate(location.state?.from || '/', { replace: true });
-    } else {
-      setErrorMsg(res.message || 'Invalid administrator credentials.');
-    }
-  };
-
-  const handleQuickDemoAdminLogin = async () => {
-    setEmail('admin@bljewels.com');
-    setPassword('adminpassword123');
-    setErrorMsg('');
-    const res = await login('admin@bljewels.com', 'adminpassword123');
     if (res.success) {
       navigate(location.state?.from || '/', { replace: true });
     } else {
@@ -235,34 +223,6 @@ export const AdminLogin = () => {
             <p>Your executive administrative session has expired. Please sign in to re-authenticate.</p>
           </div>
         )}
-
-        {/* 1-Click Instant Demo Admin Access */}
-        <div className="p-3.5 rounded-2xl bg-[#140404]/85 border border-[#C9A44A]/60 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-md">
-          <div className="min-w-0">
-            <div className="flex items-center gap-1.5">
-              <span className="relative flex h-2 w-2 shrink-0">
-                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
-                <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500"></span>
-              </span>
-              <span className="font-accent text-[11px] font-bold text-[#FFD700] uppercase tracking-wider">
-                1-Click Executive Admin
-              </span>
-            </div>
-            <p className="text-[11px] text-stone-300 font-mono truncate mt-0.5">
-              admin or admin@bljewels.com • Pass: adminpassword123
-            </p>
-          </div>
-
-          <button
-            type="button"
-            onClick={handleQuickDemoAdminLogin}
-            disabled={isLoading}
-            className="px-3.5 py-2 sm:py-1.5 bg-gradient-to-r from-[#930303] to-[#BA1616] hover:from-[#A81010] hover:to-[#930303] text-white rounded-xl text-xs font-bold font-body shadow-[0_2px_12px_rgba(147,3,3,0.6)] flex items-center justify-center gap-1.5 shrink-0 transition-all border border-[#C9A44A]/50 cursor-pointer disabled:opacity-50"
-          >
-            <Zap className="w-3.5 h-3.5 text-gold-300" />
-            <span>Instant Login</span>
-          </button>
-        </div>
 
         {errorMsg && (
           <div className="p-3 bg-red-950/90 border border-red-500/80 rounded-xl text-red-200 text-xs font-body shadow-md">
