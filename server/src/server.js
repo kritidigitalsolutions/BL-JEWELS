@@ -154,6 +154,10 @@ app.get('/api/v1', (req, res) => {
   res.json(getApiSummary());
 });
 
+app.get('/robots.txt', (req, res) => {
+  res.type('text/plain').send('User-agent: *\nDisallow: /\n');
+});
+
 // Health check
 app.get('/api/v1/health', (req, res) => {
   res.json({
