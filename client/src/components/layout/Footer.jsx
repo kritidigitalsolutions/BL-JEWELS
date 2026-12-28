@@ -68,39 +68,56 @@ const userLinks = [
 // ─── Trust Strip ──────────────────────────────────────────────────────────────
 const FooterTrustStrip = () => {
   const items = [
-    { icon: ShieldCheck, title: 'Purity You Can Trust',  desc: 'Authentic jewellery and transparent product details.' },
-    { icon: Gem,         title: 'Secure Shopping',        desc: 'Safe and secure shopping experience.' },
-    { icon: HeartHandshake, title: 'Personal Assistance', desc: "We're always here to help." },
+    { icon: ShieldCheck,    title: 'Purity You Can Trust', desc: 'Authentic jewellery & transparent details.' },
+    { icon: Gem,            title: 'Secure Shopping',      desc: 'Safe & insured shopping experience.' },
+    { icon: HeartHandshake, title: 'Personal Assistance',  desc: "We're always here to help you." },
   ];
 
   return (
-    <div className="bg-white border-t border-b border-[#E5D7C6]">
-      <div className="max-w-[1440px] mx-auto px-10 sm:px-12">
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-5 py-6">
+    <div className="bg-[#FAF6F0] border-t border-b border-[#E7DAC8]">
+      <div className="max-w-[1440px] mx-auto px-5 sm:px-8 lg:px-12">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 lg:divide-x lg:divide-[#E5D7C6] py-2 sm:py-3">
           {/* Three icon-based trust items */}
           {items.map(({ icon: Icon, title, desc }) => (
-            <div key={title} className="flex items-start gap-3">
-              <span className="shrink-0 mt-0.5">
-                <Icon size={20} className="text-[#C9A13B]" strokeWidth={1.6} />
+            <div
+              key={title}
+              className="group flex items-center gap-3.5 py-4 lg:py-6 lg:px-7 first:lg:pl-0 transition-colors"
+            >
+              <span className="w-12 h-12 rounded-full bg-white border border-[#E5D2B5] group-hover:border-[#930303]/40 group-hover:bg-[#FFF9F7] flex items-center justify-center shrink-0 transition-colors duration-200">
+                <Icon
+                  size={20}
+                  className="text-[#B88B2E] group-hover:text-[#930303] transition-colors duration-200"
+                  strokeWidth={1.6}
+                />
               </span>
-              <div>
-                <p className="text-[14px] font-semibold text-[#292321] font-body leading-snug">{title}</p>
-                <p className="text-[13px] text-[#756B65] font-body mt-0.5 leading-relaxed">{desc}</p>
+              <div className="min-w-0">
+                <p className="text-[13.5px] font-semibold tracking-[0.01em] text-[#261D1A] font-body leading-snug">
+                  {title}
+                </p>
+                <p className="text-[12.5px] text-[#6E625B] font-body mt-0.5 leading-relaxed">
+                  {desc}
+                </p>
               </div>
             </div>
           ))}
 
-          {/* BIS Hallmark – original logo asset */}
-          <div className="flex items-start gap-3">
-            <img
-              src="/images/bis-bureau-of-indian-standards.png"
-              alt="BIS Bureau of Indian Standards"
-              loading="lazy"
-              className="w-11 h-11 object-contain shrink-0"
-            />
-            <div>
-              <p className="text-[14px] font-semibold text-[#292321] font-body leading-snug">BIS Hallmark</p>
-              <p className="text-[13px] text-[#756B65] font-body mt-0.5 leading-relaxed">Assured jewellery quality and purity.</p>
+          {/* BIS Hallmark – original logo asset in matching medallion */}
+          <div className="group flex items-center gap-3.5 py-4 lg:py-6 lg:pl-7 lg:pr-0 transition-colors">
+            <span className="w-12 h-12 rounded-full bg-white border border-[#E5D2B5] group-hover:border-[#930303]/40 flex items-center justify-center shrink-0 overflow-hidden p-1.5 transition-colors duration-200">
+              <img
+                src="/images/bis-bureau-of-indian-standards.png"
+                alt="BIS Bureau of Indian Standards"
+                loading="lazy"
+                className="w-full h-full object-contain"
+              />
+            </span>
+            <div className="min-w-0">
+              <p className="text-[13.5px] font-semibold tracking-[0.01em] text-[#261D1A] font-body leading-snug">
+                BIS Hallmark
+              </p>
+              <p className="text-[12.5px] text-[#6E625B] font-body mt-0.5 leading-relaxed">
+                Assured jewellery quality &amp; purity.
+              </p>
             </div>
           </div>
         </div>
