@@ -91,43 +91,43 @@ export const LegalPage = () => {
   return (
     <div className="min-h-screen bg-[#FAF7F2] text-[#292321] font-body selection:bg-[#C9A44A]/30">
       
-      {/* ── Regal Hero Banner ── */}
-      <section className="relative bg-gradient-to-b from-[#240B0B] via-[#1D0808] to-[#140505] text-white pt-16 pb-20 px-4 sm:px-6 lg:px-8 border-b border-[#C9A44A]/30 overflow-hidden">
-        {/* Subtle royal background glow */}
-        <div className="absolute top-0 right-1/4 w-96 h-96 bg-[#C9A44A]/10 rounded-full blur-3xl pointer-events-none" />
-        <div className="absolute bottom-0 left-1/3 w-80 h-80 bg-[#930303]/20 rounded-full blur-3xl pointer-events-none" />
+      {/* ── Warm Ivory & Champagne Policy Hero Banner ── */}
+      <section className="relative bg-gradient-to-br from-[#FBF5EC] via-[#F6ECE0] to-[#FAF3E8] text-[#261D1A] pt-10 pb-12 sm:pt-14 sm:pb-16 px-4 sm:px-6 lg:px-8 border-b border-[#E5D5BE] overflow-hidden">
+        {/* Subtle decorative warm accent glow */}
+        <div className="absolute -top-24 right-0 w-96 h-96 bg-[#C9A44A]/10 rounded-full blur-3xl pointer-events-none" />
+        <div className="absolute -bottom-24 left-1/4 w-80 h-80 bg-[#930303]/5 rounded-full blur-3xl pointer-events-none" />
 
         <div className="max-w-[1240px] mx-auto relative z-10">
           
           {/* Breadcrumbs */}
-          <nav aria-label="Breadcrumb" className="flex items-center gap-2 text-xs text-stone-400 mb-6 font-body">
-            <Link to="/" className="hover:text-[#C9A44A] transition-colors">Home</Link>
-            <ChevronRight size={13} className="text-stone-600" />
-            <span className="text-stone-300">Policies &amp; Legal</span>
-            <ChevronRight size={13} className="text-stone-600" />
-            <span className="text-[#C9A44A] font-medium">{page?.title || 'Policy Document'}</span>
+          <nav aria-label="Breadcrumb" className="flex flex-wrap items-center gap-2 text-xs text-[#75675D] mb-5 font-body">
+            <Link to="/" className="hover:text-[#930303] transition-colors">Home</Link>
+            <ChevronRight size={13} className="text-[#C7B398]" />
+            <span>Policies &amp; Legal</span>
+            <ChevronRight size={13} className="text-[#C7B398]" />
+            <span className="text-[#930303] font-semibold">{page?.title || 'Policy Document'}</span>
           </nav>
 
           <div className="flex flex-col md:flex-row md:items-end justify-between gap-6">
             <div className="max-w-2xl space-y-3">
-              <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#C9A44A]/15 border border-[#C9A44A]/40 text-[#C9A44A] text-[11px] font-accent uppercase tracking-[0.2em] font-semibold">
-                <ShieldCheck size={14} className="text-[#C9A44A]" />
+              <div className="inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-white border border-[#E1CFAF] text-[#930303] text-[10.5px] font-accent uppercase tracking-[0.18em] font-semibold">
+                <ShieldCheck size={14} className="text-[#B88B2E]" />
                 <span>Royal Atelier Policy &amp; Compliance</span>
               </div>
 
-              <h1 className="font-display text-3xl sm:text-4xl md:text-5xl font-bold tracking-tight text-white leading-tight">
+              <h1 className="font-display text-3xl sm:text-4xl md:text-[2.75rem] font-bold tracking-tight text-[#241916] leading-tight">
                 {loading ? 'Loading Policy…' : page?.title || 'Legal Document'}
               </h1>
 
               {page?.summary && (
-                <p className="text-sm sm:text-base text-stone-300 font-normal leading-relaxed pt-1">
+                <p className="text-sm sm:text-base text-[#5C5049] font-normal leading-relaxed pt-0.5">
                   {page.summary}
                 </p>
               )}
 
               {page?.lastUpdated && (
-                <div className="flex items-center gap-2 text-xs text-stone-400 pt-2 font-mono">
-                  <Calendar size={13} className="text-[#C9A44A]" />
+                <div className="flex items-center gap-2 text-xs text-[#75675D] pt-1 font-mono">
+                  <Calendar size={13} className="text-[#B88B2E]" />
                   <span>
                     Effective &amp; Last Revised: {new Date(page.lastUpdated).toLocaleDateString('en-IN', {
                       year: 'numeric',
@@ -140,11 +140,11 @@ export const LegalPage = () => {
             </div>
 
             {/* Quick Actions (Print & Share) */}
-            <div className="flex items-center gap-3 shrink-0 self-start md:self-end">
+            <div className="flex items-center gap-2.5 shrink-0 self-start md:self-end">
               <button
                 type="button"
                 onClick={handlePrint}
-                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white/10 hover:bg-white/15 text-stone-200 hover:text-white border border-white/15 text-xs font-semibold backdrop-blur-xs transition-colors cursor-pointer"
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-white hover:bg-[#FAF7F2] text-[#3B2E29] hover:text-[#930303] border border-[#E0D0B9] hover:border-[#930303]/40 text-xs font-semibold transition-colors cursor-pointer"
                 title="Print policy document"
               >
                 <Printer size={14} />
@@ -154,10 +154,10 @@ export const LegalPage = () => {
               <button
                 type="button"
                 onClick={handleShare}
-                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#C9A44A]/20 hover:bg-[#C9A44A]/30 text-[#C9A44A] border border-[#C9A44A]/40 text-xs font-semibold backdrop-blur-xs transition-colors cursor-pointer"
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#930303] hover:bg-[#7A0303] text-white border border-[#930303] text-xs font-semibold transition-colors cursor-pointer"
                 title="Copy policy URL"
               >
-                {copied ? <Check size={14} className="text-emerald-400" /> : <Share2 size={14} />}
+                {copied ? <Check size={14} className="text-[#FDE68A]" /> : <Share2 size={14} />}
                 <span>{copied ? 'Link Copied!' : 'Share'}</span>
               </button>
             </div>
