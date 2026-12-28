@@ -1129,7 +1129,7 @@ export const GullakEnrollModal = ({
                   value={fullName}
                   onChange={(e) => setFullName(e.target.value)}
                   placeholder="As per Aadhaar / PAN"
-                  className={`w-full max-w-full min-w-0 box-border px-3 py-2.5 text-[15px] sm:text-xs bg-stone-50 border rounded-xl ${fieldErrors.fullName ? 'border-red-500 ring-1 ring-red-400 bg-red-50/30' : 'border-stone-200'}`}
+                  className={`w-full max-w-full min-w-0 box-border px-3 py-2.5 text-base sm:text-xs bg-stone-50 border rounded-xl ${fieldErrors.fullName ? 'border-red-500 ring-1 ring-red-400 bg-red-50/30' : 'border-stone-200'}`}
                 />
               </div>
               <div className="min-w-0">
@@ -1141,7 +1141,7 @@ export const GullakEnrollModal = ({
                   value={phone}
                   onChange={(e) => setPhone(e.target.value)}
                   placeholder="10-digit mobile number"
-                  className={`w-full max-w-full min-w-0 box-border px-3 py-2.5 text-[15px] sm:text-xs bg-stone-50 border rounded-xl ${fieldErrors.phone ? 'border-red-500 ring-1 ring-red-400 bg-red-50/30' : 'border-stone-200'}`}
+                  className={`w-full max-w-full min-w-0 box-border px-3 py-2.5 text-base sm:text-xs bg-stone-50 border rounded-xl ${fieldErrors.phone ? 'border-red-500 ring-1 ring-red-400 bg-red-50/30' : 'border-stone-200'}`}
                 />
               </div>
               <div className={`min-w-0 sm:col-span-2 p-3.5 rounded-2xl bg-[#FAF7F2] border space-y-2.5 ${fieldErrors.email || fieldErrors.emailOtp ? 'border-red-500 ring-1 ring-red-400' : 'border-stone-200'}`}>
@@ -1167,7 +1167,7 @@ export const GullakEnrollModal = ({
                       setOtpInfoMsg('');
                     }}
                     placeholder="Enter valid email for OTP & KYC updates"
-                    className="flex-1 w-full max-w-full min-w-0 box-border px-3 py-2.5 text-[15px] sm:text-xs bg-white border border-stone-200 rounded-xl"
+                    className="flex-1 w-full max-w-full min-w-0 box-border px-3 py-2.5 text-base sm:text-xs bg-white border border-stone-200 rounded-xl"
                   />
                   {!isEmailAlreadyVerified && (
                     <button
@@ -1220,7 +1220,7 @@ export const GullakEnrollModal = ({
                     type="date"
                     value={dob}
                     onChange={(e) => setDob(e.target.value)}
-                    className={`block w-full max-w-full min-w-0 min-h-[42px] appearance-none box-border px-3 py-2.5 text-[15px] sm:text-xs bg-stone-50 border rounded-xl ${fieldErrors.dob ? 'border-red-500 ring-1 ring-red-400 bg-red-50/30' : 'border-stone-200'}`}
+                    className={`block w-full max-w-full min-w-0 min-h-[42px] appearance-none box-border px-3 py-2.5 text-base sm:text-xs bg-stone-50 border rounded-xl ${fieldErrors.dob ? 'border-red-500 ring-1 ring-red-400 bg-red-50/30' : 'border-stone-200'}`}
                   />
                 </div>
               </div>
@@ -1453,7 +1453,7 @@ export const GullakEnrollModal = ({
                     type="date"
                     value={nomineeDob}
                     onChange={(e) => setNomineeDob(e.target.value)}
-                    className="block w-full max-w-full min-w-0 min-h-[42px] appearance-none box-border px-3 py-2.5 text-[15px] sm:text-xs bg-stone-50 border border-stone-200 rounded-xl"
+                    className="block w-full max-w-full min-w-0 min-h-[42px] appearance-none box-border px-3 py-2.5 text-base sm:text-xs bg-stone-50 border border-stone-200 rounded-xl"
                   />
                 </div>
               </div>

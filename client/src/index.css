@@ -172,3 +172,22 @@ input[type="date"]::-webkit-date-and-time-value {
   text-align: left;
   min-height: 1.25em;
 }
+
+/* Prevent iOS Safari auto-zoom on form field focus (requires font-size >= 16px)
+   and eliminate double-tap zoom delay on controls without disabling pinch-zoom. */
+@media screen and (max-width: 767px) {
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]),
+  select,
+  textarea {
+    font-size: 16px !important;
+    line-height: 1.4;
+  }
+}
+
+button,
+a,
+input,
+select,
+textarea {
+  touch-action: manipulation;
+}
