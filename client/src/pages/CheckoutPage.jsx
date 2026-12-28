@@ -44,7 +44,7 @@ export const CheckoutPage = () => {
       }
   );
 
-  const [paymentMethod, setPaymentMethod] = useState('razorpay'); // 'razorpay' | 'bank_transfer' | 'cod'
+  const [paymentMethod, setPaymentMethod] = useState('razorpay'); // 'razorpay' | 'bank_transfer'
   const [bankAccounts, setBankAccounts] = useState([]);
   const [loadingBanks, setLoadingBanks] = useState(true);
   const [selectedBankIdx, setSelectedBankIdx] = useState(0);
@@ -163,7 +163,7 @@ export const CheckoutPage = () => {
     if (paymentMethod === 'bank_transfer') {
       if (!activeBank) {
         setSubmitError(
-          'No active bank account is currently available for transfer. Please select Razorpay or Pay on Delivery.'
+          'No active bank account is currently available for transfer. Please select Razorpay to complete your order.'
         );
         return;
       }
@@ -317,7 +317,7 @@ export const CheckoutPage = () => {
             );
           }
         } else {
-          // Bank transfer or Pay on Delivery
+          // Bank transfer confirmation
           clearCart();
           navigate(`/order/success/${placedOrder._id || placedOrder.orderNumber}`);
           setIsSubmitting(false);
@@ -887,50 +887,6 @@ export const CheckoutPage = () => {
                   </div>
                 </details>
 
-                {/* Accordion 3: COD */}
-                <details
-                  name="payment-accordion"
-                  open={paymentMethod === 'cod'}
-                  className={`pay-acc rounded-xl border transition-all ${
-                    paymentMethod === 'cod'
-                      ? 'border-[#930303] bg-[#930303]/[0.03] ring-1 ring-[#930303]/20'
-                      : 'border-border-light bg-pearl hover:border-gold-300'
-                  }`}
-                >
-                  <summary
-                    aria-disabled={paymentMethod === 'cod'}
-                    onClick={(e) => {
-                      e.preventDefault();
-                      setPaymentMethod('cod');
-                      setSubmitError('');
-                    }}
-                    className="list-none flex items-center justify-between gap-3 p-4 cursor-pointer"
-                  >
-                    <div className="flex items-center gap-3 min-w-0">
-                      <span
-                        className={`w-4 h-4 rounded-full border-2 flex items-center justify-center shrink-0 ${
-                          paymentMethod === 'cod' ? 'border-[#930303]' : 'border-stone-400'
-                        }`}
-                      >
-                        {paymentMethod === 'cod' && (
-                          <span className="w-2 h-2 rounded-full bg-[#930303]" />
-                        )}
-                      </span>
-                      <Truck className="w-4 h-4 text-[#930303] shrink-0" aria-hidden="true" />
-                      <span className="font-semibold text-sm text-charcoal">
-                        Pay on Delivery / Showroom Collection
-                      </span>
-                    </div>
-                    <ChevronDown
-                      className={`w-4 h-4 text-stone-500 transition-transform ${
-                        paymentMethod === 'cod' ? 'rotate-180 text-[#930303]' : ''
-                      }`}
-                    />
-                  </summary>
-                  <div className="px-4 pb-4 pt-1 border-t border-stone-200/70 text-stone-600 leading-relaxed">
-                    Available for orders up to ₹2,00,000. Verified with one-time OTP upon dispatch.
-                  </div>
-                </details>
               </div>
 
               {submitError && (

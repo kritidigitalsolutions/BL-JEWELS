@@ -19,8 +19,8 @@ export async function createInventoryOrder(user, body) {
   const lines = orderLines(body.items);
   const address = body.shippingAddress;
   if (!address?.name || !address.line1 || !address.city || !address.state || !/^\d{6}$/.test(address.pincode) || !/^[+\d\s-]{7,20}$/.test(address.phone)) throw new Error('Complete your delivery address.');
-  if (!['razorpay', 'cod', 'upi', 'card', 'bank_transfer'].includes(body.paymentMethod)) {
-    throw new Error('Choose a payment method.');
+  if (!['razorpay', 'upi', 'card', 'bank_transfer'].includes(body.paymentMethod)) {
+    throw new Error('Choose a valid online payment method (Razorpay or Bank Transfer).');
   }
 
   let bankTransferMeta = null;
