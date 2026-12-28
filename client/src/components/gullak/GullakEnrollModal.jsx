@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { useNavigate } from 'react-router-dom';
 import {
   X,
@@ -1009,24 +1010,34 @@ export const GullakEnrollModal = ({
     }
   };
 
-  return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-5 bg-black/65 backdrop-blur-xs overflow-y-auto">
+  useEffect(() => {
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => {
+      document.body.style.overflow = prevOverflow;
+    };
+  }, []);
+
+  return createPortal(
+    <div className="fixed inset-0 z-[999] flex items-end sm:items-center justify-center p-0 sm:p-5 bg-black/65 backdrop-blur-xs">
       <div
-        ref={modalBodyRef}
         role="dialog"
         aria-modal="true"
-        className="relative bg-white rounded-3xl max-w-2xl w-full p-5 sm:p-7 shadow-2xl border border-stone-200 space-y-5 my-auto max-h-[92vh] overflow-y-auto"
+        className="relative bg-white rounded-t-3xl sm:rounded-3xl max-w-2xl w-full shadow-2xl border-t sm:border border-stone-200 flex flex-col max-h-[95dvh] sm:max-h-[90vh] overflow-hidden"
       >
-        <div className="flex items-start justify-between border-b border-stone-200 pb-4">
-          <div className="flex items-center gap-3">
-            <div className="w-11 h-11 rounded-2xl bg-[#FAF0ED] text-[#930303] flex items-center justify-center border border-[#930303]/15">
-              <ShagunGullakLogoIcon size={26} />
+        {/* Sticky Mobile-Friendly Header */}
+        <div className="sticky top-0 z-10 bg-white/95 backdrop-blur-xs flex items-start justify-between gap-2 border-b border-stone-200 px-4 py-3.5 sm:px-7 sm:py-4 shrink-0">
+          <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
+            <div className="w-9 h-9 sm:w-11 sm:h-11 rounded-xl sm:rounded-2xl bg-[#FAF0ED] text-[#930303] flex items-center justify-center border border-[#930303]/15 shrink-0">
+              <ShagunGullakLogoIcon size={22} />
             </div>
-            <div>
-              <h3 className="font-display text-xl font-bold text-stone-900">Start Your Shagun Gullak (10+1)</h3>
-              <p className="text-[11px] text-stone-500">
+            <div className="min-w-0">
+              <h3 className="font-display text-base sm:text-xl font-bold text-stone-900 leading-tight truncate">
+                Start Your Shagun Gullak (10+1)
+              </h3>
+              <p className="text-[11px] text-stone-500 mt-0.5 leading-snug">
                 {step < 3
-                  ? `Page ${step} of 2 • KYC verifies in 24–48 hrs before 1st installment payment`
+                  ? `Page ${step} of 2 • KYC verifies in 24–48 hrs`
                   : 'KYC Application Submitted'}
               </p>
             </div>
@@ -1034,11 +1045,18 @@ export const GullakEnrollModal = ({
           <button
             type="button"
             onClick={handleCloseModal}
-            className="p-1.5 rounded-lg text-stone-400 hover:text-stone-800 hover:bg-stone-100 cursor-pointer"
+            aria-label="Close enrollment modal"
+            className="p-2 rounded-full text-stone-500 hover:text-stone-900 hover:bg-stone-100 cursor-pointer shrink-0 -mr-1"
           >
             <X size={18} />
           </button>
         </div>
+
+        {/* Scrollable Body */}
+        <div
+          ref={modalBodyRef}
+          className="flex-1 overflow-y-auto overscroll-contain px-4 py-4 sm:px-7 sm:py-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] space-y-4"
+        >
 
         {checkingDraft && (
           <div className="p-3 bg-amber-50 border border-amber-200 rounded-xl text-xs text-amber-900 font-medium flex items-center gap-2">
@@ -1102,7 +1120,7 @@ export const GullakEnrollModal = ({
               </span>
             </div>
 
-            <div className="grid sm:grid-cols-2 gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
                 <label className="block font-semibold text-stone-700 mb-1">Subscriber Full Name *</label>
                 <input
@@ -1226,7 +1244,7 @@ export const GullakEnrollModal = ({
                 <MapPin size={14} className="text-[#930303]" />
                 Subscriber Residential Address *
               </p>
-              <div className="grid sm:grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div className="sm:col-span-2">
                   <label className="block text-[11px] font-semibold text-stone-600 mb-1">House No., Building, Street / Area *</label>
                   <input
@@ -1282,7 +1300,7 @@ export const GullakEnrollModal = ({
                 <p className="font-bold text-stone-900">Subscriber Real KYC Documents (Mandatory) *</p>
                 <p className="text-[11px] text-stone-500">Upload clear photos or PDFs of Aadhaar Front &amp; Back and PAN Card.</p>
               </div>
-              <div className="grid sm:grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                   <label className="block text-[11px] font-semibold text-stone-600 mb-1">Aadhaar Card Number (12 Digits) *</label>
                   <input
@@ -1307,7 +1325,7 @@ export const GullakEnrollModal = ({
                   />
                 </div>
               </div>
-              <div className="grid sm:grid-cols-3 gap-2.5">
+              <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
                 <DocUploadTile
                   label="Aadhaar Front Side"
                   url={subAadhaarFront.url}
@@ -1324,14 +1342,16 @@ export const GullakEnrollModal = ({
                   onPreview={setPreviewDoc}
                   hasError={Boolean(fieldErrors.subAadhaarBack)}
                 />
-                <DocUploadTile
-                  label="PAN Card Photo"
-                  url={subPanCard.url}
-                  uploading={uploadingField === 'sub_pan'}
-                  onUpload={(e) => handleUploadKycDoc('sub_pan', e, setSubPanCard)}
-                  onPreview={setPreviewDoc}
-                  hasError={Boolean(fieldErrors.subPanCard)}
-                />
+                <div className="col-span-2 sm:col-span-1">
+                  <DocUploadTile
+                    label="PAN Card Photo"
+                    url={subPanCard.url}
+                    uploading={uploadingField === 'sub_pan'}
+                    onUpload={(e) => handleUploadKycDoc('sub_pan', e, setSubPanCard)}
+                    onPreview={setPreviewDoc}
+                    hasError={Boolean(fieldErrors.subPanCard)}
+                  />
+                </div>
               </div>
             </div>
 
@@ -1341,11 +1361,11 @@ export const GullakEnrollModal = ({
               </div>
             )}
 
-            <div className="flex justify-between pt-2">
+            <div className="flex flex-col-reverse sm:flex-row sm:justify-between gap-2.5 pt-2">
               <button
                 type="button"
                 onClick={handleCloseModal}
-                className="px-4 py-2 border border-stone-200 rounded-xl font-semibold text-stone-700 cursor-pointer"
+                className="w-full sm:w-auto px-4 py-2.5 border border-stone-200 rounded-xl font-semibold text-stone-700 cursor-pointer"
               >
                 Cancel
               </button>
@@ -1357,7 +1377,7 @@ export const GullakEnrollModal = ({
                     saveDraftNow({ currentStep: 2, eventAction: 'Proceeded to Page 2 (Nominee Optional)' });
                   }
                 }}
-                className="px-6 py-2.5 bg-[#930303] hover:bg-[#7A0303] text-white rounded-xl font-bold flex items-center gap-1.5 cursor-pointer"
+                className="w-full sm:w-auto justify-center px-6 py-3 bg-[#930303] hover:bg-[#7A0303] text-white rounded-xl font-bold flex items-center gap-1.5 cursor-pointer"
               >
                 <span>Next: Page 2 (Nominee Optional)</span>
                 <ArrowRight size={14} />
@@ -1386,7 +1406,7 @@ export const GullakEnrollModal = ({
 
             {!skipNomineeForNow && (
               <>
-                <div className="grid sm:grid-cols-2 gap-3">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div>
                     <label className="block font-semibold text-stone-700 mb-1">Nominee Full Name <span className="text-stone-400 font-normal">(Optional)</span></label>
                     <input
@@ -1467,7 +1487,7 @@ export const GullakEnrollModal = ({
                   <strong>Nominee Address:</strong> {subAddressLine}, {subCity}, {subState} — <strong>{subPincode}</strong>
                 </div>
               ) : (
-                <div className="grid sm:grid-cols-2 gap-3">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div className="sm:col-span-2">
                     <label className="block text-[11px] font-semibold text-stone-600 mb-1">Nominee Address Line</label>
                     <input
@@ -1522,7 +1542,7 @@ export const GullakEnrollModal = ({
                 <p className="font-bold text-stone-900">Nominee KYC Documents (Optional now — required before redemption)</p>
                 <p className="text-[11px] text-stone-500">Upload now or complete later anytime from My Account → Shagun Gullak.</p>
               </div>
-              <div className="grid sm:grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                   <label className="block text-[11px] font-semibold text-stone-600 mb-1">Nominee Aadhaar Number (12 Digits)</label>
                   <input
@@ -1547,7 +1567,7 @@ export const GullakEnrollModal = ({
                   />
                 </div>
               </div>
-              <div className="grid sm:grid-cols-3 gap-2.5">
+              <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
                 <DocUploadTile
                   label="Nominee Aadhaar Front"
                   url={nomAadhaarFront.url}
@@ -1564,14 +1584,16 @@ export const GullakEnrollModal = ({
                   onPreview={setPreviewDoc}
                   required={false}
                 />
-                <DocUploadTile
-                  label="Nominee PAN Card"
-                  url={nomPanCard.url}
-                  uploading={uploadingField === 'nom_pan'}
-                  onUpload={(e) => handleUploadKycDoc('nom_pan', e, setNomPanCard)}
-                  onPreview={setPreviewDoc}
-                  required={false}
-                />
+                <div className="col-span-2 sm:col-span-1">
+                  <DocUploadTile
+                    label="Nominee PAN Card"
+                    url={nomPanCard.url}
+                    uploading={uploadingField === 'nom_pan'}
+                    onUpload={(e) => handleUploadKycDoc('nom_pan', e, setNomPanCard)}
+                    onPreview={setPreviewDoc}
+                    required={false}
+                  />
+                </div>
               </div>
             </div>
               </>
@@ -1602,7 +1624,7 @@ export const GullakEnrollModal = ({
               </div>
             )}
 
-            <div className="flex justify-between pt-2">
+            <div className="flex flex-col-reverse sm:flex-row sm:justify-between gap-2.5 pt-2">
               <button
                 type="button"
                 onClick={() => {
@@ -1612,14 +1634,14 @@ export const GullakEnrollModal = ({
                   setStep(1);
                   saveDraftNow({ currentStep: 1, eventAction: 'Went Back (Page 2 → Page 1)' });
                 }}
-                className="px-4 py-2 border border-stone-200 rounded-xl font-semibold text-stone-700 flex items-center gap-1 cursor-pointer"
+                className="w-full sm:w-auto justify-center px-4 py-2.5 border border-stone-200 rounded-xl font-semibold text-stone-700 flex items-center gap-1 cursor-pointer"
               >
                 <ArrowLeft size={14} /> Back to Page 1
               </button>
               <button
                 type="submit"
                 disabled={submitting || Boolean(uploadingField)}
-                className="px-6 py-3 bg-gradient-to-r from-[#930303] to-[#7A0303] text-white rounded-xl font-bold flex items-center gap-2 cursor-pointer shadow-md disabled:opacity-60"
+                className="w-full sm:w-auto justify-center px-6 py-3 bg-gradient-to-r from-[#930303] to-[#7A0303] text-white rounded-xl font-bold flex items-center gap-2 cursor-pointer shadow-md disabled:opacity-60"
               >
                 {submitting ? (
                   <>
@@ -1674,12 +1696,13 @@ export const GullakEnrollModal = ({
             </div>
           </div>
         )}
+        </div>
       </div>
 
       {/* Inline Full-Resolution Document Preview Lightbox */}
       {previewDoc && (
         <div
-          className="fixed inset-0 z-[60] flex items-center justify-center p-4 bg-black/80 backdrop-blur-xs"
+          className="fixed inset-0 z-[1010] flex items-center justify-center p-4 bg-black/80 backdrop-blur-xs"
           onClick={() => setPreviewDoc(null)}
         >
           <div
@@ -1727,6 +1750,7 @@ export const GullakEnrollModal = ({
           </div>
         </div>
       )}
-    </div>
+    </div>,
+    document.body
   );
 };
