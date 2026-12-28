@@ -1328,7 +1328,7 @@ export const GullakEnrollModal = ({
                   />
                 </div>
               </div>
-              <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
                 <DocUploadTile
                   label="Aadhaar Front Side"
                   url={subAadhaarFront.url}
@@ -1345,16 +1345,14 @@ export const GullakEnrollModal = ({
                   onPreview={setPreviewDoc}
                   hasError={Boolean(fieldErrors.subAadhaarBack)}
                 />
-                <div className="col-span-2 sm:col-span-1">
-                  <DocUploadTile
-                    label="PAN Card Photo"
-                    url={subPanCard.url}
-                    uploading={uploadingField === 'sub_pan'}
-                    onUpload={(e) => handleUploadKycDoc('sub_pan', e, setSubPanCard)}
-                    onPreview={setPreviewDoc}
-                    hasError={Boolean(fieldErrors.subPanCard)}
-                  />
-                </div>
+                <DocUploadTile
+                  label="PAN Card Photo"
+                  url={subPanCard.url}
+                  uploading={uploadingField === 'sub_pan'}
+                  onUpload={(e) => handleUploadKycDoc('sub_pan', e, setSubPanCard)}
+                  onPreview={setPreviewDoc}
+                  hasError={Boolean(fieldErrors.subPanCard)}
+                />
               </div>
             </div>
 
@@ -1572,7 +1570,7 @@ export const GullakEnrollModal = ({
                   />
                 </div>
               </div>
-              <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
                 <DocUploadTile
                   label="Nominee Aadhaar Front"
                   url={nomAadhaarFront.url}
@@ -1589,16 +1587,14 @@ export const GullakEnrollModal = ({
                   onPreview={setPreviewDoc}
                   required={false}
                 />
-                <div className="col-span-2 sm:col-span-1">
-                  <DocUploadTile
-                    label="Nominee PAN Card"
-                    url={nomPanCard.url}
-                    uploading={uploadingField === 'nom_pan'}
-                    onUpload={(e) => handleUploadKycDoc('nom_pan', e, setNomPanCard)}
-                    onPreview={setPreviewDoc}
-                    required={false}
-                  />
-                </div>
+                <DocUploadTile
+                  label="Nominee PAN Card"
+                  url={nomPanCard.url}
+                  uploading={uploadingField === 'nom_pan'}
+                  onUpload={(e) => handleUploadKycDoc('nom_pan', e, setNomPanCard)}
+                  onPreview={setPreviewDoc}
+                  required={false}
+                />
               </div>
             </div>
               </>
