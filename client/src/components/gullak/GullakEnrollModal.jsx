@@ -1056,7 +1056,7 @@ export const GullakEnrollModal = ({
         {/* Scrollable Body */}
         <div
           ref={modalBodyRef}
-          className="flex-1 overflow-y-auto overscroll-contain px-4 py-4 sm:px-7 sm:py-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] space-y-4"
+          className="flex-1 overflow-y-auto overflow-x-hidden touch-pan-y overscroll-contain w-full max-w-full min-w-0 px-4 py-4 sm:px-7 sm:py-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] space-y-4"
         >
 
         {checkingDraft && (
@@ -1083,9 +1083,9 @@ export const GullakEnrollModal = ({
         )}
 
         {draftSavedHint && step < 3 && getPhone10(phone) && !checkingDraft && (
-          <div className="flex items-center justify-between px-3 py-1.5 rounded-lg bg-stone-50 border border-stone-200/80 text-[10.5px] text-stone-500">
-            <span>Progress auto-saved for +91 {getPhone10(phone)} — you can resume anytime from this number.</span>
-            <span className="font-semibold text-emerald-700">✓ Saved</span>
+          <div className="flex flex-wrap items-center justify-between gap-1.5 px-3 py-1.5 rounded-lg bg-stone-50 border border-stone-200/80 text-[10.5px] text-stone-500">
+            <span className="min-w-0">Progress auto-saved for +91 {getPhone10(phone)} — resume anytime from this number.</span>
+            <span className="font-semibold text-emerald-700 shrink-0">✓ Saved</span>
           </div>
         )}
 
@@ -1121,18 +1121,18 @@ export const GullakEnrollModal = ({
               </span>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 w-full min-w-0">
+              <div className="min-w-0">
                 <label className="block font-semibold text-stone-700 mb-1">Subscriber Full Name *</label>
                 <input
                   type="text"
                   value={fullName}
                   onChange={(e) => setFullName(e.target.value)}
                   placeholder="As per Aadhaar / PAN"
-                  className={`w-full px-3 py-2.5 bg-stone-50 border rounded-xl ${fieldErrors.fullName ? 'border-red-500 ring-1 ring-red-400 bg-red-50/30' : 'border-stone-200'}`}
+                  className={`w-full max-w-full min-w-0 box-border px-3 py-2.5 text-[15px] sm:text-xs bg-stone-50 border rounded-xl ${fieldErrors.fullName ? 'border-red-500 ring-1 ring-red-400 bg-red-50/30' : 'border-stone-200'}`}
                 />
               </div>
-              <div>
+              <div className="min-w-0">
                 <label className="block font-semibold text-stone-700 mb-1">
                   Mobile Number * <span className="font-normal text-stone-400">(No Mobile OTP)</span>
                 </label>
@@ -1141,10 +1141,10 @@ export const GullakEnrollModal = ({
                   value={phone}
                   onChange={(e) => setPhone(e.target.value)}
                   placeholder="10-digit mobile number"
-                  className={`w-full px-3 py-2.5 bg-stone-50 border rounded-xl ${fieldErrors.phone ? 'border-red-500 ring-1 ring-red-400 bg-red-50/30' : 'border-stone-200'}`}
+                  className={`w-full max-w-full min-w-0 box-border px-3 py-2.5 text-[15px] sm:text-xs bg-stone-50 border rounded-xl ${fieldErrors.phone ? 'border-red-500 ring-1 ring-red-400 bg-red-50/30' : 'border-stone-200'}`}
                 />
               </div>
-              <div className={`sm:col-span-2 p-3.5 rounded-2xl bg-[#FAF7F2] border space-y-2.5 ${fieldErrors.email || fieldErrors.emailOtp ? 'border-red-500 ring-1 ring-red-400' : 'border-stone-200'}`}>
+              <div className={`min-w-0 sm:col-span-2 p-3.5 rounded-2xl bg-[#FAF7F2] border space-y-2.5 ${fieldErrors.email || fieldErrors.emailOtp ? 'border-red-500 ring-1 ring-red-400' : 'border-stone-200'}`}>
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <label className="font-semibold text-stone-800 flex items-center gap-1.5">
                     <Mail size={13} className="text-[#930303]" />
@@ -1157,7 +1157,7 @@ export const GullakEnrollModal = ({
                   )}
                 </div>
 
-                <div className="flex flex-col sm:flex-row gap-2">
+                <div className="flex flex-col sm:flex-row gap-2 min-w-0">
                   <input
                     type="email"
                     value={email}
@@ -1167,7 +1167,7 @@ export const GullakEnrollModal = ({
                       setOtpInfoMsg('');
                     }}
                     placeholder="Enter valid email for OTP & KYC updates"
-                    className="flex-1 px-3 py-2.5 bg-white border border-stone-200 rounded-xl"
+                    className="flex-1 w-full max-w-full min-w-0 box-border px-3 py-2.5 text-[15px] sm:text-xs bg-white border border-stone-200 rounded-xl"
                   />
                   {!isEmailAlreadyVerified && (
                     <button
@@ -1213,30 +1213,32 @@ export const GullakEnrollModal = ({
                   </div>
                 )}
               </div>
-              <div className="sm:col-span-2">
+              <div className="min-w-0 sm:col-span-2">
                 <label className="block font-semibold text-stone-700 mb-1">Date of Birth (18+ Mandatory) *</label>
-                <input
-                  type="date"
-                  value={dob}
-                  onChange={(e) => setDob(e.target.value)}
-                  className={`w-full px-3 py-2.5 bg-stone-50 border rounded-xl ${fieldErrors.dob ? 'border-red-500 ring-1 ring-red-400 bg-red-50/30' : 'border-stone-200'}`}
-                />
+                <div className="w-full max-w-full overflow-hidden rounded-xl">
+                  <input
+                    type="date"
+                    value={dob}
+                    onChange={(e) => setDob(e.target.value)}
+                    className={`block w-full max-w-full min-w-0 min-h-[42px] appearance-none box-border px-3 py-2.5 text-[15px] sm:text-xs bg-stone-50 border rounded-xl ${fieldErrors.dob ? 'border-red-500 ring-1 ring-red-400 bg-red-50/30' : 'border-stone-200'}`}
+                  />
+                </div>
               </div>
             </div>
 
-            <div className="p-3 rounded-xl bg-amber-50/70 border border-amber-200 flex items-center justify-between">
+            <div className="p-3 rounded-xl bg-amber-50/70 border border-amber-200 flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
               <span className="text-[11px] text-amber-900 font-medium">Preview Gullak ID Format:</span>
-              <span className="font-mono font-bold text-[#930303]">{gullakIdPreview}</span>
+              <span className="font-mono font-bold text-[#930303] text-[11px] sm:text-xs break-all">{gullakIdPreview}</span>
             </div>
 
-            <label className={`flex items-center gap-2 font-medium cursor-pointer ${fieldErrors.isResidentIndian ? 'text-red-700' : 'text-stone-700'}`}>
+            <label className={`flex items-start gap-2.5 font-medium cursor-pointer leading-snug ${fieldErrors.isResidentIndian ? 'text-red-700' : 'text-stone-700'}`}>
               <input
                 type="checkbox"
                 checked={isResidentIndian}
                 onChange={(e) => setIsResidentIndian(e.target.checked)}
-                className="accent-[#930303] w-4 h-4"
+                className="accent-[#930303] w-4 h-4 shrink-0 mt-0.5"
               />
-              <span>I confirm I am a Resident Indian aged 18 years or above.</span>
+              <span className="min-w-0 flex-1">I confirm I am a Resident Indian aged 18 years or above.</span>
             </label>
 
             {/* Subscriber Address */}
@@ -1444,14 +1446,16 @@ export const GullakEnrollModal = ({
                       className={`w-full px-3 py-2.5 bg-stone-50 border rounded-xl ${fieldErrors.nomineePhone ? 'border-red-500 ring-1 ring-red-400' : 'border-stone-200'}`}
                     />
                   </div>
-              <div>
+              <div className="min-w-0">
                 <label className="block font-semibold text-stone-700 mb-1">Nominee Date of Birth (Optional)</label>
-                <input
-                  type="date"
-                  value={nomineeDob}
-                  onChange={(e) => setNomineeDob(e.target.value)}
-                  className="w-full px-3 py-2.5 bg-stone-50 border border-stone-200 rounded-xl"
-                />
+                <div className="w-full max-w-full overflow-hidden rounded-xl">
+                  <input
+                    type="date"
+                    value={nomineeDob}
+                    onChange={(e) => setNomineeDob(e.target.value)}
+                    className="block w-full max-w-full min-w-0 min-h-[42px] appearance-none box-border px-3 py-2.5 text-[15px] sm:text-xs bg-stone-50 border border-stone-200 rounded-xl"
+                  />
+                </div>
               </div>
               <div className="sm:col-span-2">
                 <label className="block font-semibold text-stone-700 mb-1">Nominee Email (Optional)</label>

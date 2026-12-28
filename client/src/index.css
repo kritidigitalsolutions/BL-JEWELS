@@ -157,3 +157,18 @@ code {
     page-break-inside: avoid !important;
   }
 }
+
+/* Prevent iOS Safari native date input from expanding past mobile container width */
+input[type="date"],
+input[type="time"],
+input[type="datetime-local"] {
+  max-width: 100%;
+  min-width: 0;
+  width: 100%;
+  box-sizing: border-box;
+  -webkit-appearance: none;
+}
+input[type="date"]::-webkit-date-and-time-value {
+  text-align: left;
+  min-height: 1.25em;
+}
