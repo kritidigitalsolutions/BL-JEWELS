@@ -739,3 +739,274 @@ export const recoverDeactivatedAccount = async (req, res) => {
     return res.status(500).json({ success: false, message: error.message || 'Could not recover account.' });
   }
 };
+
+// ─────────────────────────────────────────────────────────────────────────────
+// UNIFIED DIRECT-USER ENDPOINTS (reuse the exact same OTP + 60d/immediate flow)
+// ─────────────────────────────────────────────────────────────────────────────
+
+export const sendAdminDeletionOtpForUser = async (req, res) => {
+  try {
+    if (!getDbStatus()) {
+      return res.status(503).json({ success: false, message: 'Database unavailable.' });
+    }
+    const user = await User.findById(req.params.id);
+    if (!user) {
+      return res.status(404).json({ success: false, message: 'Customer account not found.' });
+    }
+    if (user.role === 'admin') {
+      return res.status(403).json({ success: false, message: 'Administrator accounts cannot be deleted.' });
+    }
+    const { retryAfter } = await issueDeletionOtp({
+      email: user.email,
+      purpose: 'account_delete_admin_confirm',
+      customerName: user.name,
+      mode: 'admin_confirm',
+    });
+    return res.json({
+      success: true,
+      message: `Confirmation OTP sent to ${user.email}. Ask the customer for the 6-digit code to proceed.`,
+      retryAfter,
+    });
+  } catch (error) {
+    return res.status(error.statusCode || 500).json({
+      success: false,
+      message: error.message || 'Failed to send confirmation OTP.',
+      ...(error.retryAfter ? { retryAfter: error.retryAfter } : {}),
+    });
+  }
+};
+
+export const deactivateUser60Days = async (req, res) => {
+  try {
+    if (!getDbStatus()) {
+      return res.status(503).json({ success: false, message: 'Database unavailable.' });
+    }
+    const { otp, reason = '', adminNote = '' } = req.body || {};
+    const finalReason = String(reason || adminNote || '').trim();
+    if (finalReason.length < 3) {
+      return res.status(400).json({ success: false, message: 'Please enter a deletion reason before deactivating this account.' });
+    }
+    const user = await User.findById(req.params.id);
+    if (!user) {
+      return res.status(404).json({ success: false, message: 'Customer account not found.' });
+    }
+    if (user.role === 'admin') {
+      return res.status(403).json({ success: false, message: 'Administrator accounts cannot be deactivated.' });
+    }
+    if (user.accountStatus === 'deactivated_pending_delete' && user.isActive === false) {
+      return res.status(400).json({ success: false, message: 'This account is already in the 60-day deactivation period.' });
+    }
+
+    await verifyAndConsumeOtp({
+      email: user.email,
+      purpose: 'account_delete_admin_confirm',
+      otp,
+    });
+
+    const now = new Date();
+    const scheduledDeleteAt = new Date(now.getTime() + GRACE_DAYS * 24 * 60 * 60 * 1000);
+    const note = String(adminNote || '').trim().slice(0, 500);
+
+    user.isActive = false;
+    user.accountStatus = 'deactivated_pending_delete';
+    user.deactivatedAt = now;
+    user.scheduledDeleteAt = scheduledDeleteAt;
+    user.deactivationReason = note || finalReason;
+    user.refreshToken = null;
+    await user.save();
+
+    let request = await AccountDeletionRequest.findOne({ user: user._id, status: 'pending' });
+    if (request) {
+      request.status = 'deactivated_60d';
+      request.adminNote = note || request.adminNote;
+      request.processedBy = req.user?.name || req.user?.email || 'Administrator';
+      request.processedAt = now;
+      request.scheduledDeleteAt = scheduledDeleteAt;
+      request.adminViewed = true;
+      await request.save();
+    } else {
+      request = await AccountDeletionRequest.create({
+        user: user._id,
+        name: user.name || '',
+        email: user.email,
+        phone: user.phone || '',
+        reason: finalReason.slice(0, 1000),
+        userOtpVerified: true,
+        userOtpVerifiedAt: now,
+        status: 'deactivated_60d',
+        adminNote: note,
+        processedBy: req.user?.name || req.user?.email || 'Administrator',
+        processedAt: now,
+        scheduledDeleteAt,
+        adminViewed: true,
+      });
+    }
+
+    sendAccountDeletionStatusEmail({
+      to: user.email,
+      customerName: user.name,
+      status: 'deactivated_60d',
+      reason: note || finalReason,
+      scheduledDeleteAt,
+    }).catch(() => {});
+
+    return res.json({
+      success: true,
+      message: `Account temporarily deactivated for 60 days (recoverable until ${scheduledDeleteAt.toLocaleDateString('en-IN')}).`,
+      request,
+      scheduledDeleteAt,
+    });
+  } catch (error) {
+    return res.status(error.statusCode || 400).json({
+      success: false,
+      message: error.message || 'Could not deactivate account.',
+    });
+  }
+};
+
+export const deleteUserImmediate = async (req, res) => {
+  try {
+    if (!getDbStatus()) {
+      return res.status(503).json({ success: false, message: 'Database unavailable.' });
+    }
+    const { otp, reason = '', adminNote = '', confirmedAsPerUser } = req.body || {};
+    if (confirmedAsPerUser !== true) {
+      return res.status(400).json({
+        success: false,
+        message: 'Please confirm "Deletion as per User Request" before proceeding.',
+      });
+    }
+    const user = await User.findById(req.params.id);
+    if (!user) {
+      return res.status(404).json({ success: false, message: 'Customer account not found.' });
+    }
+    if (user.role === 'admin') {
+      return res.status(403).json({ success: false, message: 'Administrator accounts cannot be deleted.' });
+    }
+    const finalReason = String(reason || adminNote || 'Confirmed deletion via admin OTP flow').trim();
+    if (finalReason.length < 3) {
+      return res.status(400).json({ success: false, message: 'Please enter a mandatory deletion reason.' });
+    }
+
+    await verifyAndConsumeOtp({
+      email: user.email,
+      purpose: 'account_delete_admin_confirm',
+      otp,
+    });
+
+    const recipientEmail = user.email;
+    const recipientName = user.name;
+    let deletedSummary = '';
+
+    await runWithOptionalTransaction(async (session) => {
+      const sessOpt = session ? { session } : {};
+      const liveUser = await User.findById(user._id)
+        .select('-password -resetToken -resetOtp -refreshToken')
+        .session(session);
+      if (!liveUser) throw Object.assign(new Error('Customer account not found.'), { statusCode: 404 });
+
+      const existingReq = await AccountDeletionRequest.findOne({
+        user: liveUser._id,
+        status: { $in: ['pending', 'deactivated_60d'] },
+      }).session(session);
+
+      const [gullakPlans, gullakVouchers, orders, tickets] = await Promise.all([
+        GullakPlan.find({ user: liveUser._id }).session(session),
+        GullakVoucher.find({ user: liveUser._id }).session(session),
+        Order.find({ user: liveUser._id }).session(session),
+        SupportTicket.find({ user: liveUser._id }).session(session),
+      ]);
+
+      const deletedAt = new Date();
+      const purgeAt = new Date(deletedAt.getTime() + GRACE_DAYS * 24 * 60 * 60 * 1000);
+      deletedSummary = `${gullakPlans.length} Gullak plan(s), ${orders.length} order(s), ${tickets.length} ticket(s)`;
+
+      await DeletedRecordTrace.create(
+        [
+          {
+            entityType: 'user_bundle',
+            originalId: String(liveUser._id),
+            identifier: liveUser.email || liveUser.phone || String(liveUser._id),
+            displayName: liveUser.name || 'Customer',
+            summary: `OTP-verified immediate delete (${deletedSummary})`,
+            snapshot: {
+              user: liveUser.toObject(),
+              deletionRequest: existingReq ? existingReq.toObject() : null,
+              gullakPlans: gullakPlans.map((g) => g.toObject()),
+              gullakVouchers: gullakVouchers.map((v) => v.toObject()),
+              orders: orders.map((o) => o.toObject()),
+              tickets: tickets.map((t) => t.toObject()),
+            },
+            deletedByAdminId: String(req.user?._id || ''),
+            deletedByAdminName: req.user?.name || 'Administrator',
+            deleteReason: finalReason,
+            deletedAt,
+            purgeAt,
+          },
+        ],
+        sessOpt
+      );
+
+      await Promise.all([
+        GullakPlan.deleteMany({ user: liveUser._id }).session(session),
+        GullakVoucher.deleteMany({ user: liveUser._id }).session(session),
+        Order.deleteMany({ user: liveUser._id }).session(session),
+        SupportTicket.deleteMany({ user: liveUser._id }).session(session),
+        User.deleteOne({ _id: liveUser._id }).session(session),
+      ]);
+
+      if (existingReq) {
+        await AccountDeletionRequest.updateOne(
+          { _id: existingReq._id },
+          {
+            $set: {
+              status: 'deleted_immediate',
+              adminNote: finalReason,
+              processedBy: req.user?.name || req.user?.email || 'Administrator',
+              processedAt: deletedAt,
+              adminViewed: true,
+            },
+          },
+          sessOpt
+        );
+      } else {
+        await AccountDeletionRequest.create(
+          [
+            {
+              user: liveUser._id,
+              name: liveUser.name || '',
+              email: liveUser.email,
+              phone: liveUser.phone || '',
+              reason: finalReason.slice(0, 1000),
+              userOtpVerified: true,
+              userOtpVerifiedAt: deletedAt,
+              status: 'deleted_immediate',
+              adminNote: String(adminNote || '').trim().slice(0, 500),
+              processedBy: req.user?.name || req.user?.email || 'Administrator',
+              processedAt: deletedAt,
+              adminViewed: true,
+            },
+          ],
+          sessOpt
+        );
+      }
+    });
+
+    sendAccountDeletionStatusEmail({
+      to: recipientEmail,
+      customerName: recipientName,
+      status: 'deleted_immediate',
+      reason: finalReason,
+    }).catch(() => {});
+
+    return res.json({
+      success: true,
+      message: `Account permanently deleted via OTP confirmation (${deletedSummary}) and archived in 60-Day Trace Vault.`,
+    });
+  } catch (error) {
+    return res.status(error.statusCode || 400).json({
+      success: false,
+      message: error.message || 'Could not delete account.',
+    });
+  }
+};

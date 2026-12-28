@@ -32,6 +32,7 @@ import { toast } from 'sonner';
 import { userService, uploadService, gullakService } from '../services/api';
 import { AccountDeletionPanel } from '../components/AccountDeletionPanel';
 import { TraceVaultPanel } from '../components/TraceVaultPanel';
+import { UnifiedAccountDeletionModal } from '../components/UnifiedAccountDeletionModal';
 
 const money = (val) =>
   new Intl.NumberFormat('en-IN', {
@@ -58,7 +59,7 @@ export const AdminUsers = () => {
   const [deletionCounts, setDeletionCounts] = useState({ pending: 0, deactivated60d: 0 });
   const [traceCount, setTraceCount] = useState(0);
   const [traceRefreshKey, setTraceRefreshKey] = useState(0);
-  const [deleteModal, setDeleteModal] = useState({ open: false, user: null, reason: '' });
+  const [unifiedDeleteTarget, setUnifiedDeleteTarget] = useState(null);
 
   useEffect(() => {
     userService
@@ -272,39 +273,28 @@ export const AdminUsers = () => {
     }
   };
 
-  // Delete User (Branded Modal with Mandatory Reason -> 60-Day Trace Vault)
+  // Delete User -> Opens the SINGLE unified OTP + Audit + 60-Day / Immediate Delete modal
   const handleDeleteUser = (user) => {
-    setDeleteModal({ open: true, user, reason: '' });
+    setUnifiedDeleteTarget(user);
   };
 
-  const confirmDeleteUserToTrace = async (e) => {
-    e.preventDefault();
-    if (!deleteModal.user) return;
-    const cleanReason = deleteModal.reason.trim();
-    if (cleanReason.length < 3) {
-      toast.error('Please enter a reason before moving this customer to the 60-Day Trace Vault.');
-      return;
+  const handleUnifiedDeleteCompleted = async (outcome) => {
+    await loadData(pagination.page);
+    userService
+      .getDeletionRequests('pending')
+      .then((res) => {
+        if (res?.counts) setDeletionCounts(res.counts);
+      })
+      .catch(() => {});
+    if (outcome === 'deleted_immediate') {
+      setTraceRefreshKey((k) => k + 1);
+      gullakService
+        .getTraces()
+        .then((res) => setTraceCount((res?.traces || []).length))
+        .catch(() => {});
     }
-    setActionBusy(true);
-    try {
-      const res = await userService.deleteUser(deleteModal.user._id, cleanReason);
-      if (res?.success) {
-        toast.success(res.message || 'Customer archived in 60-Day Trace Vault.');
-        setUsers((prev) => prev.filter((u) => u._id !== deleteModal.user._id));
-        if (selectedUserId === deleteModal.user._id) {
-          setSelectedUserId(null);
-        }
-        setDeleteModal({ open: false, user: null, reason: '' });
-        setTraceRefreshKey((k) => k + 1);
-        setTraceCount((c) => c + 1);
-        window.dispatchEvent(new CustomEvent('bl-badges-refresh'));
-      } else {
-        toast.error(res?.message || 'Could not delete user.');
-      }
-    } catch (err) {
-      toast.error(err.response?.data?.message || 'Delete operation failed.');
-    } finally {
-      setActionBusy(false);
+    if (selectedUserId && unifiedDeleteTarget && selectedUserId === unifiedDeleteTarget._id) {
+      setSelectedUserId(null);
     }
   };
 
@@ -750,77 +740,14 @@ export const AdminUsers = () => {
       </>
       )}
 
-      {/* ── Branded Delete-to-60-Day-Trace Modal (Matches Shagun Gullak) ── */}
-      {deleteModal.open && deleteModal.user && createPortal(
-        <div
-          className="fixed inset-0 z-[10010] flex items-center justify-center p-4 bg-black/70 backdrop-blur-xs"
-          onClick={() => !actionBusy && setDeleteModal({ open: false, user: null, reason: '' })}
-        >
-          <form
-            onSubmit={confirmDeleteUserToTrace}
-            onClick={(e) => e.stopPropagation()}
-            className="bg-white rounded-3xl max-w-lg w-full p-6 shadow-2xl border border-stone-200 space-y-4 text-xs"
-          >
-            <div className="flex items-start justify-between border-b border-stone-200 pb-3">
-              <div className="flex items-center gap-2 text-red-700">
-                <ShieldAlert size={20} />
-                <div>
-                  <h3 className="text-base font-bold text-stone-900">Archive Customer to 60-Day Trace Vault</h3>
-                  <p className="text-[11px] text-stone-500">
-                    {deleteModal.user.name} ({deleteModal.user.email})
-                  </p>
-                </div>
-              </div>
-              <button
-                type="button"
-                disabled={actionBusy}
-                onClick={() => setDeleteModal({ open: false, user: null, reason: '' })}
-                className="p-1 text-stone-400 hover:text-stone-800 cursor-pointer"
-              >
-                <X size={16} />
-              </button>
-            </div>
-
-            <div className="p-3.5 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 leading-relaxed">
-              This will remove the customer account, linked orders, Gullak plans, and tickets from live tables and store a full backup snapshot in the <strong>60-Day Trace Vault</strong> (accessible from both <strong>Customers</strong> &amp; <strong>Shagun Gullak</strong> pages).
-            </div>
-
-            <div className="space-y-1.5">
-              <label className="block text-[11px] font-bold uppercase tracking-wider text-stone-700">
-                Mandatory Deletion Reason <span className="text-red-600">*</span>
-              </label>
-              <textarea
-                rows={3}
-                required
-                value={deleteModal.reason}
-                onChange={(e) => setDeleteModal((prev) => ({ ...prev, reason: e.target.value }))}
-                placeholder="e.g., Duplicate test account, Customer requested closure over call, etc."
-                className="w-full p-3 rounded-xl border border-stone-200 bg-stone-50 focus:bg-white focus:border-[#930303] focus:outline-none text-xs resize-none"
-              />
-            </div>
-
-            <div className="flex justify-end gap-2 pt-2">
-              <button
-                type="button"
-                disabled={actionBusy}
-                onClick={() => setDeleteModal({ open: false, user: null, reason: '' })}
-                className="px-4 py-2 border border-stone-200 rounded-xl font-semibold text-stone-700 hover:bg-stone-50 cursor-pointer"
-              >
-                Cancel
-              </button>
-              <button
-                type="submit"
-                disabled={actionBusy || deleteModal.reason.trim().length < 3}
-                className="px-5 py-2 bg-red-600 hover:bg-red-700 disabled:bg-stone-300 text-white rounded-xl font-bold inline-flex items-center gap-1.5 cursor-pointer disabled:cursor-not-allowed"
-              >
-                {actionBusy ? <Loader2 size={14} className="animate-spin" /> : <Trash2 size={14} />}
-                <span>{actionBusy ? 'Archiving...' : 'Move to 60-Day Trace Vault'}</span>
-              </button>
-            </div>
-          </form>
-        </div>,
-        document.body
-      )}
+      {/* ── SINGLE Unified Account Deletion Flow Modal (Same as Deletion Requests Tab) ── */}
+      <UnifiedAccountDeletionModal
+        open={Boolean(unifiedDeleteTarget)}
+        userId={unifiedDeleteTarget?._id}
+        initialUser={unifiedDeleteTarget}
+        onClose={() => setUnifiedDeleteTarget(null)}
+        onCompleted={handleUnifiedDeleteCompleted}
+      />
 
       {/* ── User Details Modal (Drawer) ── */}
       {selectedUserId && createPortal(

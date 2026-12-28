@@ -391,6 +391,16 @@ export const updateUserDetails = async (req, res) => {
  * Delete user account permanently
  */
 export const deleteUser = async (req, res) => {
+  return res.status(403).json({
+    success: false,
+    code: 'USE_UNIFIED_DELETION_FLOW',
+    message:
+      'Direct unverified deletion is disabled. Please use the unified OTP-verified deletion flow (60-Day Temporary Deactivate or Immediate Permanent Delete).',
+  });
+};
+
+// Legacy direct delete implementation disabled above — single unified OTP deletion flow is enforced in accountDeletionController.js.
+const _legacyDeleteUserDisabled = async (req, res) => {
   try {
     const { id } = req.params;
     const reason = String(req.body?.reason || req.query?.reason || 'Deleted by administrator').trim();
