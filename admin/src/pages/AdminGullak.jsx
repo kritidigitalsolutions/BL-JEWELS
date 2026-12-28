@@ -33,6 +33,7 @@ import {
 import { toast } from 'sonner';
 import { gullakService, uploadService } from '../services/api';
 import { GullakIcon } from '../components/GullakIcon';
+import { TraceVaultPanel } from '../components/TraceVaultPanel';
 
 const isPdfUrl = (url = '') => /\.pdf(\?|$)/i.test(String(url || ''));
 
@@ -1650,88 +1651,17 @@ export const AdminGullak = () => {
         </form>
       )}
 
-      {/* TAB 4: 60-DAY DELETED TRACE VAULT */}
+      {/* TAB 4: 60-DAY DELETED TRACE VAULT (Unified Shared Component) */}
       {activeTab === 'traces' && (
-        <div className="bg-white rounded-2xl border border-stone-200 overflow-hidden">
-          <div className="p-5 border-b border-stone-200 flex items-center justify-between">
-            <div>
-              <h2 className="text-base font-bold text-stone-900">60-Day Deletion Trace Vault</h2>
-              <p className="text-xs text-stone-500 mt-0.5">
-                Deleted users and Gullak subscriptions are completely wiped from live tables and preserved here for 60 days before permanent auto-purge.
-              </p>
-            </div>
-          </div>
-          {traces.length === 0 ? (
-            <div className="p-12 text-center text-xs text-stone-500">No deleted user or Gullak trace records in the last 60 days.</div>
-          ) : (
-            <div className="overflow-x-auto">
-              <table className="w-full text-left text-xs">
-                <thead className="bg-[#FAF7F2] text-stone-600 font-semibold uppercase tracking-wider text-[10px] border-b border-stone-200">
-                  <tr>
-                    <th className="py-3 px-4">Type</th>
-                    <th className="py-3 px-4">Identifier / Gullak ID</th>
-                    <th className="py-3 px-4">Summary &amp; Reason</th>
-                    <th className="py-3 px-4">Deleted By / Date</th>
-                    <th className="py-3 px-4">Auto-Purge Countdown</th>
-                    <th className="py-3 px-4 text-right">Snapshot</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-stone-100">
-                  {traces.map((tr) => {
-                    const daysLeft = Math.max(
-                      0,
-                      Math.ceil((new Date(tr.purgeAt).getTime() - Date.now()) / (24 * 60 * 60 * 1000))
-                    );
-                    return (
-                      <tr key={tr._id} className="hover:bg-stone-50/70">
-                        <td className="py-3 px-4 uppercase font-bold text-[10px] text-[#930303]">
-                          {tr.entityType.replaceAll('_', ' ')}
-                        </td>
-                        <td className="py-3 px-4">
-                          <div className="font-semibold text-stone-900">{tr.displayName}</div>
-                          <div className="font-mono text-[11px] text-stone-500">{tr.identifier}</div>
-                        </td>
-                        <td className="py-3 px-4">
-                          <div className="text-stone-800">{tr.summary}</div>
-                          <div className="text-[10px] text-stone-400">Reason: {tr.deleteReason}</div>
-                        </td>
-                        <td className="py-3 px-4">
-                          <div className="text-stone-800">{tr.deletedByAdminName}</div>
-                          <div className="text-[10px] text-stone-400">{formatDate(tr.deletedAt)}</div>
-                        </td>
-                        <td className="py-3 px-4">
-                          <span className="px-2.5 py-0.5 rounded-full bg-amber-50 text-amber-800 border border-amber-200 font-semibold text-[10px]">
-                            {daysLeft} day(s) remaining
-                          </span>
-                        </td>
-                        <td className="py-3 px-4 text-right">
-                          <div className="inline-flex items-center gap-1.5">
-                            <button
-                              type="button"
-                              onClick={() => setSelectedTrace(tr)}
-                              className="px-3 py-1.5 bg-stone-100 hover:bg-stone-200 text-stone-800 rounded-lg text-[11px] font-semibold inline-flex items-center gap-1 cursor-pointer"
-                            >
-                              <Eye size={12} /> View Trace
-                            </button>
-                            <button
-                              type="button"
-                              disabled={busy}
-                              onClick={() => setPermDeleteModal({ open: true, trace: tr })}
-                              title="Permanently Delete Trace"
-                              className="px-2.5 py-1.5 bg-red-50 hover:bg-red-100 text-red-700 border border-red-200 rounded-lg text-[11px] font-semibold inline-flex items-center gap-1 cursor-pointer"
-                            >
-                              <Trash2 size={12} /> Permanent Delete
-                            </button>
-                          </div>
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
-          )}
-        </div>
+        <TraceVaultPanel
+          onCountChange={(count) => {
+            setStats((prev) => ({ ...prev, traceCount: count }));
+            if (count !== traces.length) {
+              gullakService.getTraces().then((r) => setTraces(r?.traces || [])).catch(() => {});
+            }
+          }}
+          refreshKey={traces.length}
+        />
       )}
 
       {/* PLAN MANAGEMENT MODAL */}

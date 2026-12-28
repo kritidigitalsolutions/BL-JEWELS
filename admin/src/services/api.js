@@ -155,7 +155,7 @@ export const userService = {
   updateUser: (id, data) => api.put(`/users/${id}`, data).then(res => res.data),
   updateStatus: (id, isActive) => api.patch(`/users/${id}/status`, { isActive }).then(res => res.data),
   updateRole: (id, role) => api.patch(`/users/${id}/role`, { role }).then(res => res.data),
-  deleteUser: (id) => api.delete(`/users/${id}`).then(res => res.data),
+  deleteUser: (id, reason = '') => api.delete(`/users/${id}`, { data: { reason } }).then(res => res.data),
   markViewed: (id) => api.patch(`/users/${id}/view`).then(res => res.data),
   markAllViewed: () => api.post('/users/mark-all-viewed').then(res => res.data),
   recoverUser: (id, adminNote = '') => api.post(`/users/${id}/recover`, { adminNote }).then(res => res.data),
