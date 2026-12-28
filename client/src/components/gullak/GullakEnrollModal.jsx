@@ -1020,11 +1020,11 @@ export const GullakEnrollModal = ({
   };
 
   return createPortal(
-    <div className="fixed inset-0 z-[999] flex items-end sm:items-center justify-center p-0 sm:p-5 bg-black/65 backdrop-blur-xs">
+    <div className="fixed inset-0 z-[999] flex items-center justify-center p-3 sm:p-5 bg-black/65 backdrop-blur-xs">
       <div
         role="dialog"
         aria-modal="true"
-        className="relative bg-white rounded-t-3xl sm:rounded-3xl max-w-2xl w-full shadow-2xl border-t sm:border border-stone-200 flex flex-col max-h-[95dvh] sm:max-h-[90vh] overflow-hidden"
+        className="relative bg-white rounded-3xl max-w-2xl w-full shadow-2xl border border-stone-200 flex flex-col max-h-[calc(100dvh-2rem)] sm:max-h-[90vh] overflow-hidden"
       >
         {/* Sticky Mobile-Friendly Header */}
         <div className="sticky top-0 z-10 bg-white/95 backdrop-blur-xs flex items-start justify-between gap-2 border-b border-stone-200 px-4 py-3.5 sm:px-7 sm:py-4 shrink-0">
