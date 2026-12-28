@@ -79,6 +79,29 @@ const userSchema = new mongoose.Schema({
     type: Boolean,
     default: true,
   },
+  accountStatus: {
+    type: String,
+    enum: ['active', 'deletion_requested', 'deactivated_pending_delete'],
+    default: 'active',
+    index: true,
+  },
+  deactivatedAt: {
+    type: Date,
+    default: null,
+  },
+  scheduledDeleteAt: {
+    type: Date,
+    default: null,
+  },
+  deactivationReason: {
+    type: String,
+    default: '',
+    trim: true,
+  },
+  recoveredAt: {
+    type: Date,
+    default: null,
+  },
   adminViewed: {
     type: Boolean,
     default: false,

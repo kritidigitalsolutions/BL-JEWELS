@@ -45,10 +45,31 @@ export const protect = async (req, res, next) => {
       );
     }
 
-    if (!user || user.isActive === false) {
+    if (!user) {
       return res.status(401).json({
         success: false,
         message: 'The user belonging to this token no longer exists.',
+      });
+    }
+
+    if (user.isActive === false) {
+      if (user.accountStatus === 'deactivated_pending_delete') {
+        const scheduled = user.scheduledDeleteAt ? new Date(user.scheduledDeleteAt) : null;
+        const daysLeft = scheduled ? Math.max(0, Math.ceil((scheduled.getTime() - Date.now()) / (24 * 60 * 60 * 1000))) : 60;
+        const dateStr = scheduled
+          ? scheduled.toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' })
+          : '60 days';
+        return res.status(403).json({
+          success: false,
+          code: 'ACCOUNT_DEACTIVATED_60D',
+          scheduledDeleteAt: user.scheduledDeleteAt,
+          daysRemaining: daysLeft,
+          message: `Your account is temporarily deactivated and scheduled for deletion on ${dateStr} (${daysLeft} day(s) remaining). Contact BL Jewels Support to recover it.`,
+        });
+      }
+      return res.status(403).json({
+        success: false,
+        message: 'Your account is currently deactivated. Please contact support.',
       });
     }
 

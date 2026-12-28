@@ -12,6 +12,7 @@ import { ProductCard } from '../components/product/ProductCard';
 import OtpInput from '../components/common/OtpInput';
 import { ShagunGullakLogoIcon } from '../components/gullak/GullakIcons';
 import { AccountGullakPanel } from '../components/gullak/AccountGullakPanel';
+import AccountDeletionCard from '../components/account/AccountDeletionCard';
 
 const emptyAddress = { label: 'Home', name: '', phone: '', line1: '', line2: '', city: '', state: '', pincode: '' };
 const emptyTicket = {
@@ -321,12 +322,12 @@ export const AccountPage = () => {
         comments: cancelComments,
       });
       setOrders(orders.map((o) => (o._id === cancelModalOrder._id ? data.order : o)));
-      setNotice(`Order #${cancelModalOrder.orderNumber} has been successfully cancelled. If debited, 100% refund will be processed to your original payment method.`);
+      setNotice(`Cancellation request submitted for Order #${cancelModalOrder.orderNumber}. Our team will review and notify you via email.`);
       setCancelModalOrder(null);
       setCancelReason('');
       setCancelComments('');
     } catch (err) {
-      setCancelError(err.response?.data?.message || err.message || 'Unable to cancel this order. Please try again or contact atelier support.');
+      setCancelError(err.response?.data?.message || err.message || 'Unable to submit cancellation request. Please try again or contact atelier support.');
     } finally {
       setCancelSubmitting(false);
     }
@@ -878,12 +879,22 @@ export const AccountPage = () => {
                               </p>
                             </div>
                             <div className="text-right">
-                              <p className="text-sm font-bold text-[#930303] capitalize">
-                                {o.status?.replaceAll('_', ' ')}
+                              <p className={`text-sm font-bold capitalize ${o.status === 'cancel_requested' ? 'text-amber-700' : 'text-[#930303]'}`}>
+                                {o.status === 'cancel_requested' ? 'Cancellation Requested' : o.status?.replaceAll('_', ' ')}
                               </p>
+                              {o.status === 'cancel_requested' && (
+                                <p className="text-[10.5px] font-semibold text-amber-700 bg-amber-50 border border-amber-200 px-2 py-0.5 rounded-full inline-block mt-0.5">
+                                  Pending Admin Approval
+                                </p>
+                              )}
                               <p className="font-bold text-stone-900 text-base">{money(total)}</p>
                             </div>
                           </div>
+                          {o.cancelRejectionReason && o.status !== 'cancelled' && o.status !== 'cancel_requested' && (
+                            <div className="p-2.5 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-900">
+                              <strong>Cancellation Request Update:</strong> Declined — {o.cancelRejectionReason}
+                            </div>
+                          )}
 
                           {/* Quick Previews (Shown when collapsed, or as item list) */}
                           {!isExpanded && (
@@ -974,8 +985,13 @@ export const AccountPage = () => {
                                   }}
                                   className="text-stone-500 hover:text-red-700 cursor-pointer hover:underline"
                                 >
-                                  Cancel order
+                                  Request cancellation
                                 </button>
+                              )}
+                              {o.status === 'cancel_requested' && (
+                                <span className="text-amber-700 font-semibold">
+                                  Cancel request under review
+                                </span>
                               )}
                               {o.status === 'delivered' && (
                                 <button
@@ -1334,8 +1350,13 @@ export const AccountPage = () => {
                                       }}
                                       className="text-stone-500 hover:text-red-700 hover:underline cursor-pointer"
                                     >
-                                      Cancel order
+                                      Request cancellation
                                     </button>
+                                  )}
+                                  {o.status === 'cancel_requested' && (
+                                    <span className="text-amber-700 font-semibold">
+                                      Cancel request pending approval
+                                    </span>
                                   )}
 
                                   {o.status === 'delivered' && (
@@ -2672,6 +2693,9 @@ export const AccountPage = () => {
                         )}
                       </div>
 
+                      {/* Request Account Deletion Section (Mandatory Reason + Email OTP) */}
+                      <AccountDeletionCard user={user} />
+
                       {/* Government PAN Card & KYC Compliance Section */}
                       <div className="p-5 sm:p-6 bg-gradient-to-br from-[#FAF7F2] to-[#FFFDFB] rounded-2xl border border-[#E9DED2] space-y-5 shadow-xs">
                         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-[#E9DED2]">
@@ -3052,7 +3076,7 @@ export const AccountPage = () => {
                 </div>
                 <div>
                   <h3 className="font-display text-lg sm:text-xl font-bold text-stone-900">
-                    Cancel Order
+                    Request Order Cancellation
                   </h3>
                   <p className="text-xs text-stone-500 font-mono">
                     #{cancelModalOrder.orderNumber}
@@ -3088,8 +3112,8 @@ export const AccountPage = () => {
 
             {/* Refund Assurance Note */}
             <div className="p-3 bg-amber-50/70 border border-amber-200/80 rounded-xl text-xs text-amber-900 leading-relaxed">
-              <strong>100% Refund Assurance:</strong> If payment was already completed, the full amount of{' '}
-              <strong>{money(cancelModalOrder.pricing?.total)}</strong> will be automatically credited back to your original payment source (Bank/UPI/Card) within 5-7 working days.
+              <strong>Admin Approval Required:</strong> Orders are not cancelled automatically. Once you submit this request, our team will review it and confirm via email. If approved and payment was completed, 100% refund of{' '}
+              <strong>{money(cancelModalOrder.pricing?.total)}</strong> will be credited back to your original payment source within 5-7 working days.
             </div>
 
             {/* Cancellation Reason Selection */}
@@ -3168,10 +3192,10 @@ export const AccountPage = () => {
                 {cancelSubmitting ? (
                   <>
                     <Loader2 size={14} className="animate-spin" />
-                    <span>Processing Cancellation…</span>
+                    <span>Submitting Request…</span>
                   </>
                 ) : (
-                  <span>Confirm & Cancel Order</span>
+                  <span>Submit Cancellation Request</span>
                 )}
               </button>
             </div>

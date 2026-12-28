@@ -304,6 +304,20 @@ export const login = async (req, res) => {
     }
 
     if (user.isActive === false) {
+      if (user.accountStatus === 'deactivated_pending_delete') {
+        const scheduled = user.scheduledDeleteAt ? new Date(user.scheduledDeleteAt) : null;
+        const daysLeft = scheduled ? Math.max(0, Math.ceil((scheduled.getTime() - Date.now()) / (24 * 60 * 60 * 1000))) : 60;
+        const dateStr = scheduled
+          ? scheduled.toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' })
+          : '60 days';
+        return res.status(403).json({
+          success: false,
+          code: 'ACCOUNT_DEACTIVATED_60D',
+          scheduledDeleteAt: user.scheduledDeleteAt,
+          daysRemaining: daysLeft,
+          message: `Your account is temporarily deactivated and scheduled for deletion on ${dateStr} (${daysLeft} day(s) remaining). Please contact BL Jewels Support to recover your account.`,
+        });
+      }
       return res.status(403).json({ success: false, message: 'Your account is deactivated. Please contact support.' });
     }
 
@@ -443,6 +457,24 @@ export const verifyLoginOtp = async (req, res) => {
 
     if (!user) {
       return res.status(404).json({ success: false, message: 'User account not found.' });
+    }
+
+    if (user.isActive === false) {
+      if (user.accountStatus === 'deactivated_pending_delete') {
+        const scheduled = user.scheduledDeleteAt ? new Date(user.scheduledDeleteAt) : null;
+        const daysLeft = scheduled ? Math.max(0, Math.ceil((scheduled.getTime() - Date.now()) / (24 * 60 * 60 * 1000))) : 60;
+        const dateStr = scheduled
+          ? scheduled.toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' })
+          : '60 days';
+        return res.status(403).json({
+          success: false,
+          code: 'ACCOUNT_DEACTIVATED_60D',
+          scheduledDeleteAt: user.scheduledDeleteAt,
+          daysRemaining: daysLeft,
+          message: `Your account is temporarily deactivated and scheduled for deletion on ${dateStr} (${daysLeft} day(s) remaining). Please contact BL Jewels Support to recover your account.`,
+        });
+      }
+      return res.status(403).json({ success: false, message: 'Your account is deactivated. Please contact support.' });
     }
 
     const { accessToken, refreshToken } = generateTokens(user._id || user.id, user.role);
@@ -696,6 +728,24 @@ export const verifyOtp = async (req, res) => {
       return res.status(404).json({ success: false, message: 'User account not found.' });
     }
 
+    if (user.isActive === false) {
+      if (user.accountStatus === 'deactivated_pending_delete') {
+        const scheduled = user.scheduledDeleteAt ? new Date(user.scheduledDeleteAt) : null;
+        const daysLeft = scheduled ? Math.max(0, Math.ceil((scheduled.getTime() - Date.now()) / (24 * 60 * 60 * 1000))) : 60;
+        const dateStr = scheduled
+          ? scheduled.toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' })
+          : '60 days';
+        return res.status(403).json({
+          success: false,
+          code: 'ACCOUNT_DEACTIVATED_60D',
+          scheduledDeleteAt: user.scheduledDeleteAt,
+          daysRemaining: daysLeft,
+          message: `Your account is temporarily deactivated and scheduled for deletion on ${dateStr} (${daysLeft} day(s) remaining). Please contact BL Jewels Support to recover your account.`,
+        });
+      }
+      return res.status(403).json({ success: false, message: 'Your account is deactivated. Please contact support.' });
+    }
+
     if (Number(user.resetOtpAttempts || 0) >= 5) {
       return res.status(429).json({ success: false, message: 'Too many invalid attempts. Please request a new verification code.' });
     }
@@ -740,6 +790,24 @@ export const resetPassword = async (req, res) => {
     const user = await User.findOne({ email: email.toLowerCase().trim() }).select('+resetOtp +resetExpiry +resetOtpAttempts');
     if (!user) {
       return res.status(404).json({ success: false, message: 'User account not found.' });
+    }
+
+    if (user.isActive === false) {
+      if (user.accountStatus === 'deactivated_pending_delete') {
+        const scheduled = user.scheduledDeleteAt ? new Date(user.scheduledDeleteAt) : null;
+        const daysLeft = scheduled ? Math.max(0, Math.ceil((scheduled.getTime() - Date.now()) / (24 * 60 * 60 * 1000))) : 60;
+        const dateStr = scheduled
+          ? scheduled.toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' })
+          : '60 days';
+        return res.status(403).json({
+          success: false,
+          code: 'ACCOUNT_DEACTIVATED_60D',
+          scheduledDeleteAt: user.scheduledDeleteAt,
+          daysRemaining: daysLeft,
+          message: `Your account is temporarily deactivated and scheduled for deletion on ${dateStr} (${daysLeft} day(s) remaining). Please contact BL Jewels Support to recover your account.`,
+        });
+      }
+      return res.status(403).json({ success: false, message: 'Your account is deactivated. Please contact support.' });
     }
 
     if (Number(user.resetOtpAttempts || 0) >= 5) {
@@ -973,6 +1041,8 @@ export const getAdminSidebarBadges = async (req, res) => {
     let pendingVerification = 0;
     let pendingReviews = 0;
     let gullakAlerts = 0;
+    let cancelRequestsCount = 0;
+    let deletionRequestsCount = 0;
 
     if (getDbStatus()) {
       const Order = (await import('../models/Order.js')).default;
@@ -982,18 +1052,25 @@ export const getAdminSidebarBadges = async (req, res) => {
       const Review = (await import('../models/Review.js')).default;
       const GullakPlan = (await import('../models/GullakPlan.js')).default;
       const GullakDraft = (await import('../models/GullakDraft.js')).default;
+      const AccountDeletionRequest = (await import('../models/AccountDeletionRequest.js')).default;
 
       const fiveDaysAhead = new Date(Date.now() + 5 * 24 * 60 * 60 * 1000);
 
-      const [ordersPending, customersNew, ticketsUnviewed, subsUnviewed, verifications, unapprovedReviews, gullakCount, gullakDraftCount] =
+      const [ordersPending, cancelReqs, customersNew, deletionReqs, ticketsUnviewed, subsUnviewed, verifications, unapprovedReviews, gullakCount, gullakDraftCount] =
         await Promise.all([
           Order.countDocuments({
             adminViewed: false,
+          }),
+          Order.countDocuments({
+            status: 'cancel_requested',
           }),
           User.countDocuments({
             role: { $ne: 'admin' },
             adminViewed: false,
           }),
+          AccountDeletionRequest.countDocuments({
+            status: 'pending',
+          }).catch(() => 0),
           SupportTicket.countDocuments({
             adminViewed: false,
             status: { $ne: 'closed' },
@@ -1026,8 +1103,10 @@ export const getAdminSidebarBadges = async (req, res) => {
           GullakDraft.countDocuments({ adminViewed: false }).catch(() => 0),
         ]);
 
-      unviewedOrders = ordersPending;
-      unviewedCustomers = customersNew;
+      unviewedOrders = ordersPending + cancelReqs;
+      cancelRequestsCount = cancelReqs;
+      unviewedCustomers = customersNew + deletionReqs;
+      deletionRequestsCount = deletionReqs;
       unviewedSupport = ticketsUnviewed;
       unviewedSubscribers = subsUnviewed;
       pendingVerification = verifications;
@@ -1055,7 +1134,9 @@ export const getAdminSidebarBadges = async (req, res) => {
       success: true,
       badges: {
         orders: unviewedOrders,
+        cancelRequests: cancelRequestsCount,
         customers: unviewedCustomers,
+        deletionRequests: deletionRequestsCount,
         support: unviewedSupport,
         subscribers: unviewedSubscribers,
         verificationPending: pendingVerification,

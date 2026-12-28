@@ -94,6 +94,10 @@ export const authService = {
   resetPassword: (email, otp, newPassword) => api.post('/auth/reset-password', { email, otp, newPassword }).then(res => res.data),
   changePasswordOtp: () => api.post('/auth/change-password-otp').then(res => res.data),
   changePassword: (otp, newPassword) => api.post('/auth/change-password', { otp, newPassword }).then(res => res.data),
+  getMyDeletionRequest: () => api.get('/auth/account-deletion/my').then(res => res.data),
+  sendDeletionRequestOtp: () => api.post('/auth/account-deletion/send-otp').then(res => res.data),
+  verifyDeletionRequestOtp: (otp) => api.post('/auth/account-deletion/verify-otp', { otp }).then(res => res.data),
+  submitDeletionRequest: (data) => api.post('/auth/account-deletion/request', data).then(res => res.data),
 };
 
 export const orderService = {

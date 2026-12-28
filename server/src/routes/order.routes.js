@@ -7,6 +7,8 @@ import {
   updateOrderStatus,
   markOrderViewed,
   markAllOrdersViewed,
+  approveOrderCancel,
+  rejectOrderCancel,
 } from '../controllers/orderController.js';
 import { protect, adminOnly, optionalAuth } from '../middleware/auth.js';
 
@@ -21,6 +23,8 @@ router.get('/', protect, adminOnly, getAllOrders);
 router.post('/mark-all-viewed', protect, adminOnly, markAllOrdersViewed);
 router.patch('/:id/view', protect, adminOnly, markOrderViewed);
 router.patch('/:id/status', protect, adminOnly, updateOrderStatus);
+router.post('/:id/approve-cancel', protect, adminOnly, approveOrderCancel);
+router.post('/:id/reject-cancel', protect, adminOnly, rejectOrderCancel);
 
 export default router;
 

@@ -25,11 +25,15 @@ export const AdminOrders = () => {
   const [updatingStatus, setUpdatingStatus] = useState(false);
   const [newStatus, setNewStatus] = useState('');
   const [trackingId, setTrackingId] = useState('');
+  const [cancelRejectReason, setCancelRejectReason] = useState('');
+  const [cancelAdminNote, setCancelAdminNote] = useState('');
 
   const handleOpenOrder = async (order) => {
     setSelectedOrder(order);
     setNewStatus(order.status || order.orderStatus || 'confirmed');
     setTrackingId(order.tracking?.trackingId || order.trackingNumber || '');
+    setCancelRejectReason('');
+    setCancelAdminNote('');
 
     if (order.adminViewed === false) {
       try {
@@ -108,6 +112,49 @@ export const AdminOrders = () => {
     }
   };
 
+  const handleApproveCancel = async (orderId) => {
+    setUpdatingStatus(true);
+    try {
+      const res = await orderService.approveCancel(orderId, cancelAdminNote.trim());
+      toast.success(res?.message || 'Cancellation approved and stock restored!');
+      await fetchOrders();
+      window.dispatchEvent(new CustomEvent('bl-badges-refresh'));
+      if (res?.order) {
+        setSelectedOrder(res.order);
+        setNewStatus(res.order.status);
+      }
+      setCancelAdminNote('');
+      setCancelRejectReason('');
+    } catch (err) {
+      toast.error(err.response?.data?.message || 'Could not approve cancellation.');
+    } finally {
+      setUpdatingStatus(false);
+    }
+  };
+
+  const handleRejectCancel = async (orderId) => {
+    if (cancelRejectReason.trim().length < 3) {
+      toast.error('Please enter a rejection reason for the customer.');
+      return;
+    }
+    setUpdatingStatus(true);
+    try {
+      const res = await orderService.rejectCancel(orderId, cancelRejectReason.trim());
+      toast.success(res?.message || 'Cancellation request rejected.');
+      await fetchOrders();
+      window.dispatchEvent(new CustomEvent('bl-badges-refresh'));
+      if (res?.order) {
+        setSelectedOrder(res.order);
+        setNewStatus(res.order.status);
+      }
+      setCancelRejectReason('');
+    } catch (err) {
+      toast.error(err.response?.data?.message || 'Could not reject cancellation.');
+    } finally {
+      setUpdatingStatus(false);
+    }
+  };
+
   const handleUpdateStatus = async (orderId) => {
     if (!newStatus) return;
     setUpdatingStatus(true);
@@ -154,6 +201,13 @@ export const AdminOrders = () => {
           <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-amber-100 text-amber-800 border border-amber-300">
             <Clock className="w-3.5 h-3.5" />
             {status === 'confirmed' ? 'Confirmed' : 'Hallmark Verification'}
+          </span>
+        );
+      case 'cancel_requested':
+        return (
+          <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-amber-100 text-amber-900 border border-amber-400">
+            <AlertCircle className="w-3.5 h-3.5" />
+            Cancel Requested
           </span>
         );
       case 'cancelled':
@@ -234,19 +288,26 @@ export const AdminOrders = () => {
           <span className="text-xs text-stone-500 font-medium whitespace-nowrap flex items-center gap-1">
             <Filter className="w-3.5 h-3.5" /> Status:
           </span>
-          {['ALL', 'placed', 'confirmed', 'processing', 'shipped', 'delivered', 'cancelled'].map((st) => (
-            <button
-              key={st}
-              onClick={() => setStatusFilter(st)}
-              className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all whitespace-nowrap capitalize ${
-                statusFilter === st
-                  ? 'bg-[#930303] text-white shadow-sm'
-                  : 'bg-stone-100 hover:bg-stone-200 text-stone-700'
-              }`}
-            >
-              {st}
-            </button>
-          ))}
+          {['ALL', 'cancel_requested', 'placed', 'confirmed', 'processing', 'shipped', 'delivered', 'cancelled'].map((st) => {
+            const cancelCount = st === 'cancel_requested'
+              ? orders.filter((o) => (o.status || o.orderStatus) === 'cancel_requested').length
+              : 0;
+            return (
+              <button
+                key={st}
+                onClick={() => setStatusFilter(st)}
+                className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all whitespace-nowrap capitalize cursor-pointer ${
+                  statusFilter === st
+                    ? 'bg-[#930303] text-white shadow-sm'
+                    : st === 'cancel_requested' && cancelCount > 0
+                    ? 'bg-amber-100 hover:bg-amber-200 text-amber-900 border border-amber-300'
+                    : 'bg-stone-100 hover:bg-stone-200 text-stone-700'
+                }`}
+              >
+                {st === 'cancel_requested' ? `Cancel Requests${cancelCount > 0 ? ` (${cancelCount})` : ''}` : st}
+              </button>
+            );
+          })}
         </div>
       </div>
 
@@ -488,6 +549,72 @@ export const AdminOrders = () => {
               </div>
             )}
 
+            {/* Pending Customer Cancellation Request Review */}
+            {selectedOrder.status === 'cancel_requested' && (
+              <div className="bg-amber-50 border border-amber-300 p-4 rounded-2xl text-xs space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-1.5 font-bold text-amber-900 text-sm">
+                    <AlertCircle className="w-4 h-4 text-amber-700" />
+                    <span>Customer Cancellation Request (Action Required)</span>
+                  </div>
+                  {selectedOrder.previousStatusBeforeCancel && (
+                    <span className="px-2 py-0.5 rounded bg-white border border-amber-200 text-[10px] font-semibold text-amber-800 uppercase">
+                      Was: {selectedOrder.previousStatusBeforeCancel}
+                    </span>
+                  )}
+                </div>
+                <div className="bg-white/80 p-3 rounded-xl border border-amber-200/80 space-y-1">
+                  <p className="text-stone-800">
+                    <strong>Reason:</strong> {selectedOrder.cancelReason || 'Customer requested cancellation'}
+                  </p>
+                  {selectedOrder.cancelComments && (
+                    <p className="text-stone-600 italic">
+                      <strong>Comments:</strong> "{selectedOrder.cancelComments}"
+                    </p>
+                  )}
+                  {selectedOrder.cancelRequestedAt && (
+                    <p className="text-stone-400 text-[10px]">
+                      Requested on: {new Date(selectedOrder.cancelRequestedAt).toLocaleString('en-IN')}
+                    </p>
+                  )}
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                  <input
+                    type="text"
+                    placeholder="Optional note if approving..."
+                    value={cancelAdminNote}
+                    onChange={(e) => setCancelAdminNote(e.target.value)}
+                    className="px-3 py-2 bg-white border border-amber-200 rounded-xl text-xs focus:outline-none focus:border-emerald-500"
+                  />
+                  <input
+                    type="text"
+                    placeholder="Rejection reason (required if rejecting)..."
+                    value={cancelRejectReason}
+                    onChange={(e) => setCancelRejectReason(e.target.value)}
+                    className="px-3 py-2 bg-white border border-amber-200 rounded-xl text-xs focus:outline-none focus:border-red-500"
+                  />
+                </div>
+                <div className="flex flex-wrap items-center justify-end gap-2">
+                  <button
+                    type="button"
+                    disabled={updatingStatus}
+                    onClick={() => handleRejectCancel(selectedOrder._id)}
+                    className="px-4 py-2 rounded-xl bg-white border border-red-300 text-red-700 hover:bg-red-50 font-semibold cursor-pointer disabled:opacity-50"
+                  >
+                    Reject Request
+                  </button>
+                  <button
+                    type="button"
+                    disabled={updatingStatus}
+                    onClick={() => handleApproveCancel(selectedOrder._id)}
+                    className="px-4 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white font-semibold cursor-pointer disabled:opacity-50"
+                  >
+                    Approve Cancellation & Restore Stock
+                  </button>
+                </div>
+              </div>
+            )}
+
             {/* Cancelled Details (if applicable) */}
             {selectedOrder.status === 'cancelled' && (
               <div className="bg-rose-50 border border-rose-200 p-4 rounded-2xl text-xs space-y-1">
@@ -530,6 +657,7 @@ export const AdminOrders = () => {
                     <option value="shipped">Shipped via Blue Dart Armored</option>
                     <option value="out_for_delivery">Out for Delivery</option>
                     <option value="delivered">Safely Delivered & Handovered</option>
+                    <option value="cancel_requested">Cancellation Requested (Pending Review)</option>
                     <option value="cancelled">Cancelled</option>
                     <option value="returned">Returned</option>
                   </select>

@@ -29,6 +29,7 @@ import {
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { userService, uploadService } from '../services/api';
+import { AccountDeletionPanel } from '../components/AccountDeletionPanel';
 
 const money = (val) =>
   new Intl.NumberFormat('en-IN', {
@@ -51,6 +52,17 @@ export const AdminUsers = () => {
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('all');
   const [sortBy, setSortBy] = useState('newest');
+  const [activeTab, setActiveTab] = useState('all');
+  const [deletionCounts, setDeletionCounts] = useState({ pending: 0, deactivated60d: 0 });
+
+  useEffect(() => {
+    userService
+      .getDeletionRequests('pending')
+      .then((res) => {
+        if (res?.counts) setDeletionCounts(res.counts);
+      })
+      .catch(() => {});
+  }, []);
 
   // Selected User Modal State
   const [selectedUserId, setSelectedUserId] = useState(null);
@@ -311,6 +323,69 @@ export const AdminUsers = () => {
         </div>
       </div>
 
+      {/* ── Top Workspace Tabs ── */}
+      <div className="flex flex-wrap items-center gap-2 border-b border-stone-200 pb-3">
+        <button
+          type="button"
+          onClick={() => setActiveTab('all')}
+          className={`px-4 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer ${
+            activeTab === 'all'
+              ? 'bg-[#930303] text-white shadow-xs'
+              : 'bg-white border border-stone-200 text-stone-700 hover:bg-stone-50'
+          }`}
+        >
+          All Customers ({stats.totalCustomers || stats.totalUsers || 0})
+        </button>
+        <button
+          type="button"
+          onClick={() => setActiveTab('requests')}
+          className={`px-4 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 ${
+            activeTab === 'requests'
+              ? 'bg-[#930303] text-white shadow-xs'
+              : deletionCounts.pending > 0
+              ? 'bg-amber-50 border border-amber-300 text-amber-900 hover:bg-amber-100'
+              : 'bg-white border border-stone-200 text-stone-700 hover:bg-stone-50'
+          }`}
+        >
+          <ShieldAlert size={14} />
+          <span>Deletion Requests</span>
+          {deletionCounts.pending > 0 && (
+            <span className={`px-1.5 py-0.5 rounded-full text-[10px] font-black ${activeTab === 'requests' ? 'bg-white text-[#930303]' : 'bg-amber-600 text-white'}`}>
+              {deletionCounts.pending}
+            </span>
+          )}
+        </button>
+        <button
+          type="button"
+          onClick={() => setActiveTab('deactivated')}
+          className={`px-4 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 ${
+            activeTab === 'deactivated'
+              ? 'bg-[#930303] text-white shadow-xs'
+              : deletionCounts.deactivated60d > 0
+              ? 'bg-orange-50 border border-orange-300 text-orange-900 hover:bg-orange-100'
+              : 'bg-white border border-stone-200 text-stone-700 hover:bg-stone-50'
+          }`}
+        >
+          <Ban size={14} />
+          <span>60-Day Deactivated</span>
+          {deletionCounts.deactivated60d > 0 && (
+            <span className={`px-1.5 py-0.5 rounded-full text-[10px] font-black ${activeTab === 'deactivated' ? 'bg-white text-[#930303]' : 'bg-orange-600 text-white'}`}>
+              {deletionCounts.deactivated60d}
+            </span>
+          )}
+        </button>
+      </div>
+
+      {activeTab === 'requests' && (
+        <AccountDeletionPanel mode="requests" onCountsChange={setDeletionCounts} />
+      )}
+
+      {activeTab === 'deactivated' && (
+        <AccountDeletionPanel mode="deactivated" onCountsChange={setDeletionCounts} />
+      )}
+
+      {activeTab === 'all' && (
+      <>
       {/* ── Metric Cards Grid (Concurrent Stats) ── */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
         <article className="bg-white p-5 rounded-2xl border border-stone-200/90 shadow-xs flex items-center justify-between">
@@ -633,6 +708,8 @@ export const AdminUsers = () => {
         )}
 
       </div>
+      </>
+      )}
 
       {/* ── User Details Modal (Drawer) ── */}
       {selectedUserId && createPortal(

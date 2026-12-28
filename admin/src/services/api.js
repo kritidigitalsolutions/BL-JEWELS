@@ -99,6 +99,8 @@ export const orderService = {
   getAllOrders: () => api.get('/orders').then(res => res.data),
   getOrderById: (id) => api.get(`/orders/${id}`).then(res => res.data),
   updateStatus: (id, statusData) => api.patch(`/orders/${id}/status`, statusData).then(res => res.data),
+  approveCancel: (id, note = '') => api.post(`/orders/${id}/approve-cancel`, { note }).then(res => res.data),
+  rejectCancel: (id, reason) => api.post(`/orders/${id}/reject-cancel`, { reason }).then(res => res.data),
   markViewed: (id) => api.patch(`/orders/${id}/view`).then(res => res.data),
   markAllViewed: () => api.post('/orders/mark-all-viewed').then(res => res.data),
 };
@@ -156,6 +158,13 @@ export const userService = {
   deleteUser: (id) => api.delete(`/users/${id}`).then(res => res.data),
   markViewed: (id) => api.patch(`/users/${id}/view`).then(res => res.data),
   markAllViewed: () => api.post('/users/mark-all-viewed').then(res => res.data),
+  recoverUser: (id, adminNote = '') => api.post(`/users/${id}/recover`, { adminNote }).then(res => res.data),
+  getDeletionRequests: (status = 'all') => api.get('/users/deletion-requests', { params: { status } }).then(res => res.data),
+  sendAdminDeletionOtp: (reqId) => api.post(`/users/deletion-requests/${reqId}/send-admin-otp`).then(res => res.data),
+  deactivateAccount60d: (reqId, data) => api.post(`/users/deletion-requests/${reqId}/deactivate-60d`, data).then(res => res.data),
+  deleteAccountImmediate: (reqId, data) => api.post(`/users/deletion-requests/${reqId}/delete-immediate`, data).then(res => res.data),
+  rejectDeletionRequest: (reqId, adminNote) => api.post(`/users/deletion-requests/${reqId}/reject`, { adminNote }).then(res => res.data),
+  recoverDeletionRequest: (reqId, adminNote = '') => api.post(`/users/deletion-requests/${reqId}/recover`, { adminNote }).then(res => res.data),
 };
 
 export const subscriberService = {

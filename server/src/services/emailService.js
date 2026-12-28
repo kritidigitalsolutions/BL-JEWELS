@@ -1452,3 +1452,197 @@ export const sendGullakPlanDeletedEmail = async ({
     return { sent: false, reason: err.message };
   }
 };
+
+/**
+ * Shared compact luxury email helper for Order Cancellation & Account Deletion notifications
+ */
+const sendSimpleBrandedEmail = async ({ to, subject, preheader, badgeText, badgeTone = 'crimson', heading, bodyHtml, ctaLabel, ctaUrl }) => {
+  if (!to || !isEmailConfigured()) {
+    return { sent: false, reason: !to ? 'no_recipient' : 'smtp_not_configured' };
+  }
+  const tones = {
+    crimson: { bg: '#FEF2F2', border: '#FECACA', text: '#991B1B' },
+    emerald: { bg: '#ECFDF5', border: '#A7F3D0', text: '#065F46' },
+    amber: { bg: '#FFFBEB', border: '#FDE68A', text: '#92400E' },
+  };
+  const t = tones[badgeTone] || tones.crimson;
+  try {
+    const { user, pass } = getSmtpCredentials();
+    const transporter = nodemailer.createTransport({
+      service: 'gmail',
+      auth: { user, pass },
+    });
+    await transporter.sendMail({
+      from: `"BL Jewels" <${user}>`,
+      to,
+      replyTo: user,
+      subject,
+      headers: getDeliverabilityHeaders(user),
+      text: preheader || subject,
+      html: `
+        <!DOCTYPE html>
+        <html>
+        ${EMAIL_HEAD_FONTS}
+        <body style="margin:0;padding:0;background-color:#FAF7F2;color:#292321;">
+          <table width="100%" cellpadding="0" cellspacing="0" style="padding:36px 16px;background-color:#FAF7F2;">
+            <tr>
+              <td align="center">
+                <table width="100%" cellpadding="0" cellspacing="0" class="email-container" style="max-width:560px;background:#FFFFFF;border-radius:24px;overflow:hidden;border:1px solid #EDE3D4;">
+                  <tr>
+                    <td align="center" style="padding:28px 24px 20px;background:linear-gradient(135deg,#FAF7F2 0%,#FBF1EA 100%);border-bottom:1px solid #EADECF;">
+                      <img src="${BRAND_LOGO_URL}" alt="BL Jewels" height="44" style="height:44px;display:block;margin:0 auto;border:0;" />
+                    </td>
+                  </tr>
+                  <tr>
+                    <td class="content-padding" style="padding:30px 32px;">
+                      ${badgeText ? `<div style="text-align:center;margin-bottom:16px;"><span style="display:inline-block;padding:5px 14px;border-radius:999px;background:${t.bg};border:1px solid ${t.border};color:${t.text};font-size:11px;font-weight:800;letter-spacing:0.8px;text-transform:uppercase;">${escapeHtml(badgeText)}</span></div>` : ''}
+                      <h2 style="margin:0 0 12px;font-size:20px;color:#1C1410;text-align:center;">${escapeHtml(heading)}</h2>
+                      <div style="font-size:13.5px;line-height:1.65;color:#57534E;">${bodyHtml}</div>
+                      ${ctaLabel && ctaUrl ? `<div style="text-align:center;margin-top:24px;"><a href="${ctaUrl}" style="display:inline-block;padding:12px 26px;background:#930303;color:#FFFFFF;text-decoration:none;border-radius:12px;font-size:13px;font-weight:700;">${escapeHtml(ctaLabel)} &rarr;</a></div>` : ''}
+                    </td>
+                  </tr>
+                  <tr>
+                    <td style="padding:18px 28px;background:#FAF7F2;border-top:1px solid #F3EDE5;text-align:center;font-size:11px;color:#78716C;">
+                      BL Jewels &bull; Purity with Auspiciousness &bull; Support: 074549 86610
+                    </td>
+                  </tr>
+                </table>
+              </td>
+            </tr>
+          </table>
+        </body>
+        </html>
+      `,
+    });
+    return { sent: true };
+  } catch (err) {
+    return { sent: false, reason: err.message };
+  }
+};
+
+export const sendOrderCancelDecisionEmail = async ({ to, customerName, orderNumber, decision, reason = '' }) => {
+  const baseUrl = (process.env.CLIENT_URL || 'https://bljewels.in').replace(/\/$/, '');
+  const safeName = escapeHtml(customerName || 'Customer');
+  const safeOrder = escapeHtml(orderNumber || '');
+  const safeReason = escapeHtml(reason || '');
+  const approved = decision === 'approved';
+  return sendSimpleBrandedEmail({
+    to,
+    subject: approved
+      ? `Order #${orderNumber} Cancellation Approved — BL Jewels`
+      : `Order #${orderNumber} Cancellation Request Update — BL Jewels`,
+    preheader: approved
+      ? `Your cancellation request for order #${orderNumber} has been approved.`
+      : `Your cancellation request for order #${orderNumber} could not be approved.`,
+    badgeText: approved ? 'Cancellation Approved' : 'Cancellation Declined',
+    badgeTone: approved ? 'emerald' : 'amber',
+    heading: approved ? `Order #${safeOrder} Cancelled` : `Update on Order #${safeOrder}`,
+    bodyHtml: approved
+      ? `<p>Dear <strong>${safeName}</strong>,</p><p>Your cancellation request for Order <strong>#${safeOrder}</strong> has been approved by our team. If payment was already made, your refund will be processed to the original payment method within 5–7 business days.</p>`
+      : `<p>Dear <strong>${safeName}</strong>,</p><p>Your cancellation request for Order <strong>#${safeOrder}</strong> could not be approved and your order remains active.</p>${safeReason ? `<p style="background:#FFFBEB;border:1px solid #FDE68A;padding:12px 14px;border-radius:10px;color:#92400E;"><strong>Note from BL Jewels:</strong> ${safeReason}</p>` : ''}`,
+    ctaLabel: 'View My Orders',
+    ctaUrl: `${baseUrl}/account?tab=orders`,
+  });
+};
+
+export const sendAccountDeletionOtpEmail = async ({ to, customerName, otp, mode = 'request' }) => {
+  const safeName = escapeHtml(customerName || 'Customer');
+  const isAdminConfirm = mode === 'admin_confirm';
+  return sendSimpleBrandedEmail({
+    to,
+    subject: isAdminConfirm
+      ? `BL Jewels Account Deletion Confirmation OTP: ${otp}`
+      : `BL Jewels Account Deletion Request OTP: ${otp}`,
+    preheader: `Your 6-digit verification OTP is ${otp}. Valid for 10 minutes.`,
+    badgeText: isAdminConfirm ? 'Final Deletion Confirmation OTP' : 'Account Deletion OTP',
+    badgeTone: 'crimson',
+    heading: isAdminConfirm ? 'Confirm Account Deletion' : 'Verify Your Deletion Request',
+    bodyHtml: `
+      <p>Dear <strong>${safeName}</strong>,</p>
+      <p>${
+        isAdminConfirm
+          ? 'BL Jewels Administration is processing your account deletion request. Please share the 6-digit verification code below ONLY with our official support team if you authorize proceeding with your account deactivation/deletion:'
+          : 'Use the 6-digit verification code below to verify your identity before submitting your account deletion request:'
+      }</p>
+      <div style="margin:20px auto;text-align:center;padding:16px 20px;background:#FAF7F2;border:1.5px dashed #C9A44A;border-radius:14px;">
+        <span style="font-family:monospace;font-size:30px;font-weight:800;letter-spacing:8px;color:#930303;">${escapeHtml(otp)}</span>
+      </div>
+      <p style="font-size:12px;color:#78716C;text-align:center;">This OTP expires in <strong>10 minutes</strong>. If you did not request this, please ignore this email and contact BL Jewels Support immediately.</p>
+    `,
+  });
+};
+
+export const sendAccountDeletionStatusEmail = async ({
+  to,
+  customerName,
+  status,
+  reason = '',
+  scheduledDeleteAt = null,
+}) => {
+  const baseUrl = (process.env.CLIENT_URL || 'https://bljewels.in').replace(/\/$/, '');
+  const safeName = escapeHtml(customerName || 'Customer');
+  const safeReason = escapeHtml(reason || '');
+  const dateStr = scheduledDeleteAt
+    ? new Date(scheduledDeleteAt).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' })
+    : '';
+
+  if (status === 'submitted') {
+    return sendSimpleBrandedEmail({
+      to,
+      subject: 'Account Deletion Request Received — BL Jewels',
+      preheader: 'We received your account deletion request. Our team will review pending orders & plans.',
+      badgeText: 'Request Received',
+      badgeTone: 'amber',
+      heading: 'Account Deletion Request Submitted',
+      bodyHtml: `<p>Dear <strong>${safeName}</strong>,</p><p>We have received your verified account deletion request. Our team will review any pending orders or Shagun Gullak plans and contact you for final email OTP confirmation before taking action.</p>${safeReason ? `<p style="background:#FAF7F2;border:1px solid #E9DEC9;padding:12px 14px;border-radius:10px;"><strong>Your Reason:</strong> ${safeReason}</p>` : ''}`,
+      ctaLabel: 'Open My Account',
+      ctaUrl: `${baseUrl}/account`,
+    });
+  }
+  if (status === 'deactivated_60d') {
+    return sendSimpleBrandedEmail({
+      to,
+      subject: 'Your BL Jewels Account Is Temporarily Deactivated (60-Day Grace Period)',
+      preheader: `Account deactivated. Recoverable for 60 days until ${dateStr}.`,
+      badgeText: '60-Day Grace Period',
+      badgeTone: 'amber',
+      heading: 'Account Temporarily Deactivated',
+      bodyHtml: `<p>Dear <strong>${safeName}</strong>,</p><p>As per your request, your BL Jewels account has been <strong>temporarily deactivated</strong>. Login and website account access are paused during this 60-day period.</p><p><strong>Scheduled Permanent Deletion:</strong> ${escapeHtml(dateStr)}</p><p>Changed your mind? You can contact BL Jewels Support within <strong>60 days</strong> to have your account recovered with your history intact.</p>${safeReason ? `<p style="background:#FAF7F2;border:1px solid #E9DEC9;padding:12px 14px;border-radius:10px;"><strong>Note:</strong> ${safeReason}</p>` : ''}`,
+    });
+  }
+  if (status === 'recovered') {
+    return sendSimpleBrandedEmail({
+      to,
+      subject: 'Welcome Back! Your BL Jewels Account Has Been Recovered',
+      preheader: 'Your BL Jewels account is active again.',
+      badgeText: 'Account Recovered',
+      badgeTone: 'emerald',
+      heading: 'Your Account Is Active Again!',
+      bodyHtml: `<p>Dear <strong>${safeName}</strong>,</p><p>Good news! Your BL Jewels account has been successfully recovered by our team. You can now sign in and access your orders, wishlist, and Shagun Gullak plans as before.</p>`,
+      ctaLabel: 'Sign In to BL Jewels',
+      ctaUrl: `${baseUrl}/auth`,
+    });
+  }
+  if (status === 'deleted_immediate') {
+    return sendSimpleBrandedEmail({
+      to,
+      subject: 'Your BL Jewels Account Has Been Deleted',
+      preheader: 'Your account deletion request has been completed.',
+      badgeText: 'Account Deleted',
+      badgeTone: 'crimson',
+      heading: 'Account Permanently Deleted',
+      bodyHtml: `<p>Dear <strong>${safeName}</strong>,</p><p>As confirmed by you via email OTP verification, your BL Jewels account has been permanently removed from our active system.${safeReason ? `</p><p><strong>Reason:</strong> ${safeReason}` : ''}</p><p>Thank you for being with BL Jewels. For any regulatory or past-order queries, contact support at <strong>074549 86610</strong>.</p>`,
+    });
+  }
+  return sendSimpleBrandedEmail({
+    to,
+    subject: 'Account Deletion Request Update — BL Jewels',
+    preheader: 'Your account deletion request was declined.',
+    badgeText: 'Request Declined',
+    badgeTone: 'amber',
+    heading: 'Deletion Request Update',
+    bodyHtml: `<p>Dear <strong>${safeName}</strong>,</p><p>Your account deletion request could not be processed at this time, and your account remains active.</p>${safeReason ? `<p style="background:#FFFBEB;border:1px solid #FDE68A;padding:12px 14px;border-radius:10px;color:#92400E;"><strong>Note from BL Jewels:</strong> ${safeReason}</p>` : ''}`,
+    ctaLabel: 'Visit My Account',
+    ctaUrl: `${baseUrl}/account`,
+  });
+};

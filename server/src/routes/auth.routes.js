@@ -1,4 +1,10 @@
 import { sendCode, verifyCode, saveProfile, saveAddresses, orderAction } from '../controllers/customerController.js';
+import {
+  getMyDeletionRequest,
+  sendDeletionRequestOtp,
+  verifyDeletionRequestOtp,
+  submitDeletionRequest,
+} from '../controllers/accountDeletionController.js';
 import rateLimit from 'express-rate-limit';
 import { subscribeEmail } from '../controllers/subscriberController.js';
 import express from 'express';
@@ -38,6 +44,10 @@ router.post('/email-verify', otpLimit, verifyCode('login'));
 router.put('/profile', protect, saveProfile);
 router.put('/addresses', protect, saveAddresses);
 router.post('/orders/:id/action', protect, orderAction);
+router.get('/account-deletion/my', protect, getMyDeletionRequest);
+router.post('/account-deletion/send-otp', protect, otpLimit, sendDeletionRequestOtp);
+router.post('/account-deletion/verify-otp', protect, otpLimit, verifyDeletionRequestOtp);
+router.post('/account-deletion/request', protect, otpLimit, submitDeletionRequest);
 router.post('/forgot-password', otpLimit, forgotPassword);
 router.post('/verify-otp', otpLimit, verifyOtp);
 router.post('/reset-password', otpLimit, resetPassword);

@@ -209,13 +209,16 @@ export const getUserById = async (req, res) => {
     if (!isMongoConnected()) {
       const user = (memoryStore.users || []).find(u => u._id === id);
       if (!user) return res.status(404).json({ success: false, message: 'User not found.' });
-      return res.json({ success: true, user, orders: [] });
+      return res.json({ success: true, user, orders: [], gullakPlans: [], gullakVouchers: [], tickets: [] });
     }
 
-    // Fetch user and orders concurrently
-    const [user, orders] = await Promise.all([
+    // Fetch user, ALL orders, Gullak plans, vouchers, and support tickets concurrently
+    const [user, orders, gullakPlans, gullakVouchers, tickets] = await Promise.all([
       User.findById(id).select('-password -resetToken -resetOtp -refreshToken').lean(),
-      Order.find({ user: id }).sort({ createdAt: -1 }).limit(10).lean(),
+      Order.find({ user: id }).sort({ createdAt: -1 }).lean(),
+      GullakPlan.find({ user: id }).sort({ createdAt: -1 }).lean(),
+      GullakVoucher.find({ user: id }).sort({ createdAt: -1 }).lean(),
+      SupportTicket.find({ user: id }).sort({ createdAt: -1 }).lean(),
     ]);
 
     if (!user) {
@@ -228,6 +231,9 @@ export const getUserById = async (req, res) => {
       success: true,
       user,
       orders: orders || [],
+      gullakPlans: gullakPlans || [],
+      gullakVouchers: gullakVouchers || [],
+      tickets: tickets || [],
     });
   } catch (error) {
     console.error('Error fetching user details:', error);

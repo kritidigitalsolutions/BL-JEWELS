@@ -10,6 +10,14 @@ import {
   markUserViewed,
   markAllUsersViewed,
 } from '../controllers/userController.js';
+import {
+  getDeletionRequests,
+  sendAdminDeletionOtp,
+  deactivateAccount60Days,
+  deleteAccountImmediate,
+  rejectDeletionRequest,
+  recoverDeactivatedAccount,
+} from '../controllers/accountDeletionController.js';
 import { protect, adminOnly } from '../middleware/auth.js';
 
 const router = express.Router();
@@ -19,8 +27,16 @@ router.use(protect, adminOnly);
 
 router.get('/stats', getUserStats);
 router.post('/mark-all-viewed', markAllUsersViewed);
+// Account deletion workflow routes (must appear BEFORE /:id)
+router.get('/deletion-requests', getDeletionRequests);
+router.post('/deletion-requests/:id/send-admin-otp', sendAdminDeletionOtp);
+router.post('/deletion-requests/:id/deactivate-60d', deactivateAccount60Days);
+router.post('/deletion-requests/:id/delete-immediate', deleteAccountImmediate);
+router.post('/deletion-requests/:id/reject', rejectDeletionRequest);
+router.post('/deletion-requests/:id/recover', recoverDeactivatedAccount);
 router.get('/', getUsers);
 router.patch('/:id/view', markUserViewed);
+router.post('/:id/recover', recoverDeactivatedAccount);
 router.get('/:id', getUserById);
 router.put('/:id', updateUserDetails);
 router.patch('/:id/status', updateUserStatus);

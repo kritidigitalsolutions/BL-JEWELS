@@ -76,7 +76,21 @@ export const verifyCode = (purpose, consume = true) => async (req, res) => {
       return res.json({ success: true, message: 'Password updated. Please sign in.' });
     }
     if (!user) user = await User.create({ email, name: String(req.body.name || email.split('@')[0]).slice(0, 80), password: crypto.randomBytes(32).toString('hex') });
-    if (!user.isActive) return res.status(403).json({ message: 'Account is inactive.' });
+    if (!user.isActive) {
+      if (user.accountStatus === 'deactivated_pending_delete') {
+        const scheduled = user.scheduledDeleteAt ? new Date(user.scheduledDeleteAt) : null;
+        const daysLeft = scheduled ? Math.max(0, Math.ceil((scheduled.getTime() - Date.now()) / (24 * 60 * 60 * 1000))) : 60;
+        const dateStr = scheduled ? scheduled.toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' }) : '60 days';
+        return res.status(403).json({
+          success: false,
+          code: 'ACCOUNT_DEACTIVATED_60D',
+          scheduledDeleteAt: user.scheduledDeleteAt,
+          daysRemaining: daysLeft,
+          message: `Your account is temporarily deactivated and scheduled for deletion on ${dateStr} (${daysLeft} day(s) remaining). Contact BL Jewels Support to recover it.`,
+        });
+      }
+      return res.status(403).json({ message: 'Account is inactive.' });
+    }
     const { accessToken } = generateTokens(user._id, user.role);
     res.json({ success: true, accessToken, user: safeUser(user) });
   } catch { res.status(503).json({ message: 'Unable to verify right now. Please try again.' }); }
@@ -147,16 +161,50 @@ export const orderAction = async (req, res) => {
   const allowed = action === 'cancel' ? ['placed','confirmed'] : action === 'return' ? ['delivered'] : [];
   try {
     if (action === 'cancel') {
-      const selectedReason = (reason && String(reason).trim()) || 'Cancelled by customer';
-      const cleanComments = (comments && String(comments).trim()) || '';
-      const note = `Cancelled by customer. Reason: ${selectedReason}${cleanComments ? ` (${cleanComments})` : ''}; refund subject to review.`;
-      const order = await cancelInventoryOrder(
-        { _id: req.params.id, user: req.user._id, status: { $in: ['placed','confirmed'] } },
-        note,
-        selectedReason,
-        cleanComments
+      const selectedReason = String(reason || '').trim();
+      if (!selectedReason || selectedReason.length < 3) {
+        return res.status(400).json({ message: 'Please provide a reason for requesting order cancellation.' });
+      }
+      const cleanComments = String(comments || '').trim().slice(0, 500);
+      const existing = await Order.findOne({ _id: req.params.id, user: req.user._id });
+      if (!existing) {
+        return res.status(404).json({ message: 'Order not found.' });
+      }
+      if (existing.status === 'cancel_requested') {
+        return res.status(400).json({ message: 'A cancellation request is already pending admin approval for this order.' });
+      }
+      if (!['placed', 'confirmed'].includes(existing.status)) {
+        return res.status(400).json({ message: 'Cancellation requests are only allowed before an order is packed or shipped.' });
+      }
+      const note = `Cancellation requested by customer. Reason: ${selectedReason}${cleanComments ? ` (${cleanComments})` : ''}. Pending admin review.`;
+      const order = await Order.findOneAndUpdate(
+        { _id: req.params.id, user: req.user._id, status: { $in: ['placed', 'confirmed'] } },
+        {
+          $set: {
+            previousStatusBeforeCancel: existing.status,
+            status: 'cancel_requested',
+            cancelReason: selectedReason,
+            cancelComments: cleanComments,
+            cancelRequestedAt: new Date(),
+            cancelRejectionReason: '',
+            adminViewed: false,
+          },
+          $push: {
+            statusHistory: {
+              status: 'cancel_requested',
+              note,
+              updatedAt: new Date(),
+            },
+          },
+        },
+        { new: true }
       );
-      return res.json({ success: true, order });
+      if (!order) return res.status(400).json({ message: 'This action is not available for this order.' });
+      return res.json({
+        success: true,
+        message: 'Cancellation request submitted! Our team will review and update you shortly.',
+        order,
+      });
     }
     const status = 'return_requested';
     const order = await Order.findOneAndUpdate(
