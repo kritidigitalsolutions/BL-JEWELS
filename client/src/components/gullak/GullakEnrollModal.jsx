@@ -637,6 +637,15 @@ export const GullakEnrollModal = ({
     return `GULLAK-XXXX-${fiveLetters}-${lastSix}`;
   }, [fullName, phone]);
 
+  useEffect(() => {
+    if (!isOpen) return undefined;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => {
+      document.body.style.overflow = prevOverflow;
+    };
+  }, [isOpen]);
+
   if (!isOpen) return null;
 
   const handleCloseModal = () => {
@@ -1009,14 +1018,6 @@ export const GullakEnrollModal = ({
       setSubmitting(false);
     }
   };
-
-  useEffect(() => {
-    const prevOverflow = document.body.style.overflow;
-    document.body.style.overflow = 'hidden';
-    return () => {
-      document.body.style.overflow = prevOverflow;
-    };
-  }, []);
 
   return createPortal(
     <div className="fixed inset-0 z-[999] flex items-end sm:items-center justify-center p-0 sm:p-5 bg-black/65 backdrop-blur-xs">
