@@ -1184,7 +1184,7 @@ export const AdminGullak = () => {
                       if (!sub.panNumber) missingList.push('PAN No.');
                       if (!sub.panCardUrl) missingList.push('PAN Card');
                       const waText = encodeURIComponent(
-                        `Namaste ${sub.fullName || 'Patron'}, aapne BL Jewels Shagun Gullak (${formatINR(d.monthlyAmount)}/mo 10+1 plan) par apna enrollment start kiya tha jo ${String(d.stoppedAtStage || 'pending').replaceAll('Step', 'Page')} par ruka hai. Apna same number ${d.phoneDigits} daalkar wahin se resume kar sakte hain: https://bljewels.in/shagun-gullak`
+                        `Dear ${sub.fullName || 'Customer'}, you started your enrollment for the BL Jewels Shagun Gullak (${formatINR(d.monthlyAmount)}/mo 10+1 plan), which is currently pending at ${String(d.stoppedAtStage || 'pending stage').replaceAll('Step', 'Page')}. Please enter your same mobile number (${d.phoneDigits}) to resume right where you left off: https://bljewels.in/shagun-gullak`
                       );
                       return (
                         <tr key={d._id} className="hover:bg-stone-50/70 transition-colors align-top">
@@ -2538,7 +2538,7 @@ export const AdminGullak = () => {
                   </a>
                   <a
                     href={`https://wa.me/91${selectedDraft.phoneDigits}?text=${encodeURIComponent(
-                      `Namaste ${selectedDraft.subscriberDetails?.fullName || 'Patron'}, aapne BL Jewels Shagun Gullak (${formatINR(selectedDraft.monthlyAmount)}/mo) par enrollment start kiya tha. Apna mobile number ${selectedDraft.phoneDigits} daalkar wahin se resume kar sakte hain: https://bljewels.in/shagun-gullak`
+                      `Dear ${selectedDraft.subscriberDetails?.fullName || 'Customer'}, you started your enrollment for the BL Jewels Shagun Gullak (${formatINR(selectedDraft.monthlyAmount)}/mo 10+1 plan), which is currently pending at ${String(selectedDraft.stoppedAtStage || 'pending stage').replaceAll('Step', 'Page')}. Please enter your same mobile number (${selectedDraft.phoneDigits}) to resume right where you left off: https://bljewels.in/shagun-gullak`
                     )}`}
                     target="_blank"
                     rel="noreferrer"
